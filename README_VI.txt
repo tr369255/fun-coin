@@ -43,3 +43,18 @@ LƯU Ý QUAN TRỌNG
 - Với hệ thống thực tế quy mô lớn, nên chuyển SQLite sang PostgreSQL, bổ sung xác minh email, khôi phục mật khẩu, CSRF hardening, nhật ký bảo mật, backup tự động và kiểm thử độc lập.
 - Xu chỉ là điểm giải trí nội bộ, không có giá trị tiền tệ; không mua bán, nạp, rút, chuyển nhượng hoặc đổi thành tiền/tài sản. Không dùng hệ thống để nhận cược hoặc trả thưởng bằng tiền.
 - Trò chơi và phần thưởng hiện ở mức đơn giản, cần kiểm thử trước khi mở cho công chúng.
+
+
+CAP NHAT PHIEN BAN DANG KY BANG SO DIEN THOAI
+- Dang ky moi can ho ten that, ten dang nhap, email, so dien thoai, mat khau va xac nhan mat khau.
+- Thanh vien dang nhap bang so dien thoai + mat khau. Tai khoan cu chua co so dien thoai van co the dang nhap bang email de tuong thich.
+- Admin van dang nhap bang email + mat khau.
+- Trang quan tri hien thi ho ten, ten dang nhap, so dien thoai va email.
+- Cac cot ho ten/so dien thoai duoc them bang migration an toan, khong xoa bang users hay so du xu cu.
+- Render trust proxy duoc dat cho mot reverse proxy.
+- Thu thach nhanh duoc tach endpoint va thuong +10 FC moi ngay, khong goi nham endpoint do vui +20 FC.
+
+LUU Y TRUOC KHI DEPLOY
+- Hay sao luu database hien tai (data/funcoin.sqlite) truoc khi deploy.
+- Render Free voi SQLite tren disk tam thoi co the mat du lieu khi restart/redeploy; nen dung persistent disk/database truoc khi mo rong cho nhieu nguoi dung.
+- Khong chia se ADMIN_PASSWORD hoac JWT_SECRET cong khai. Neu mat khau admin da tung duoc gui trong chat/anh, hay doi mat khau rieng.
