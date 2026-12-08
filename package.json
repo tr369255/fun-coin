@@ -1,13 +1,10 @@
 {
   "name": "fun-coin-entertainment",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "FUN COIN - daily entertainment platform with non-redeemable virtual points",
+  "description": "FUN COIN - entertainment platform with non-redeemable virtual points",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
-  },
+  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
   "engines": { "node": "22.x" },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -7,9 +7,10 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 
 const app = express();
-app.set("trust proxy", 1); // Render sits behind one trusted reverse proxy
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET;
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -26,6 +27,12 @@ if (!ADMIN_EMAIL || ADMIN_PASSWORD.length < 12) {
   process.exit(1);
 }
 
+const toUnits = value => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return NaN;
+  return Math.round(n * 10);
+};
+const fromUnits = units => Number((units / 10).toFixed(1));
 const dataDir = path.join(__dirname, "data");
 fs.mkdirSync(dataDir, { recursive: true });
 const db = new Database(path.join(dataDir, "funcoin.sqlite"));
@@ -58,12 +65,23 @@ CREATE TABLE IF NOT EXISTS game_events (
  result TEXT NOT NULL,
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
-// Safe additive migration: preserve existing users, balances and transactions.
 const userColumns = db.prepare("PRAGMA table_info(users)").all().map(c => c.name);
 if (!userColumns.includes("full_name")) db.exec("ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT ''");
 if (!userColumns.includes("phone")) db.exec("ALTER TABLE users ADD COLUMN phone TEXT");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique ON users(phone) WHERE phone IS NOT NULL AND phone <> ''");
+
+// One-time conversion: old whole-FC balances become tenths of an FC.
+// Existing balances and transaction history are preserved exactly.
+if (!db.prepare("SELECT value FROM app_meta WHERE key='fractional_fc_v1'").get()) {
+  const migrate = db.transaction(() => {
+    db.exec("UPDATE users SET coins = coins * 10");
+    db.exec("UPDATE coin_transactions SET amount = amount * 10");
+    db.prepare("INSERT INTO app_meta(key,value) VALUES('fractional_fc_v1','done')").run();
+  });
+  migrate();
+}
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE email=?").get(ADMIN_EMAIL);
 if (!existingAdmin) {
@@ -77,8 +95,8 @@ app.use(express.json({ limit: "20kb" }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false }));
-
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false });
+
 function makeToken(user) {
   return jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: "7d" });
 }
@@ -104,20 +122,21 @@ function requireAdmin(req, res, next) {
   next();
 }
 function todayUTC() { return new Date().toISOString().slice(0, 10); }
-function addCoins(userId, amount, reason) {
+function addCoins(userId, amountUnits, reason) {
+  if (!Number.isInteger(amountUnits)) throw new Error("Số xu không hợp lệ.");
   const tx = db.transaction(() => {
     const user = db.prepare("SELECT coins FROM users WHERE id=?").get(userId);
     if (!user) throw new Error("Không tìm thấy tài khoản.");
-    const next = user.coins + amount;
+    const next = user.coins + amountUnits;
     if (next < 0) throw new Error("Bạn không đủ xu.");
     db.prepare("UPDATE users SET coins=? WHERE id=?").run(next, userId);
-    db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(userId, amount, reason);
+    db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(userId, amountUnits, reason);
     return next;
   });
   return tx();
 }
 function safeUser(user) {
-  return { id: user.id, username: user.username, full_name: user.full_name || "", phone: user.phone || "", email: user.email, role: user.role, coins: user.coins, created_at: user.created_at };
+  return { id: user.id, username: user.username, full_name: user.full_name || "", phone: user.phone || "", email: user.email, role: user.role, coins: fromUnits(user.coins), created_at: user.created_at };
 }
 
 app.post("/api/register", authLimiter, (req, res) => {
@@ -127,8 +146,7 @@ app.post("/api/register", authLimiter, (req, res) => {
   const phone = String(req.body.phone || "").replace(/[\s().-]/g, "");
   const password = String(req.body.password || "");
   if (fullName.length < 2 || fullName.length > 80) return res.status(400).json({ error: "Vui lòng nhập họ tên thật (2–80 ký tự)." });
-  if (username.length < 2 || username.length > 24) return res.status(400).json({ error: "Tên đăng nhập phải từ 2 đến 24 ký tự." });
-  if (!/^[a-zA-Z0-9_.-]+$/.test(username)) return res.status(400).json({ error: "Tên đăng nhập chỉ dùng chữ, số, dấu chấm, gạch ngang hoặc gạch dưới." });
+  if (username.length < 2 || username.length > 24 || !/^[a-zA-Z0-9_.-]+$/.test(username)) return res.status(400).json({ error: "Tên đăng nhập phải từ 2 đến 24 ký tự và chỉ dùng chữ, số, dấu chấm, gạch ngang hoặc gạch dưới." });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) return res.status(400).json({ error: "Gmail/email không hợp lệ." });
   if (!/^\+?[0-9]{8,15}$/.test(phone)) return res.status(400).json({ error: "Số điện thoại phải có 8–15 chữ số, có thể bắt đầu bằng +." });
   if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Mật khẩu phải từ 8 đến 72 ký tự." });
@@ -136,18 +154,18 @@ app.post("/api/register", authLimiter, (req, res) => {
   if (db.prepare("SELECT id FROM users WHERE phone=?").get(phone)) return res.status(409).json({ error: "Số điện thoại này đã được đăng ký." });
   if (db.prepare("SELECT id FROM users WHERE username=?").get(username)) return res.status(409).json({ error: "Tên đăng nhập này đã được sử dụng." });
   const hash = bcrypt.hashSync(password, 12);
-  const info = db.prepare("INSERT INTO users(username,email,password_hash,coins,full_name,phone) VALUES(?,?,?,?,?,?)").run(username, email, hash, INITIAL_COINS, fullName, phone);
-  addCoins(info.lastInsertRowid, INITIAL_COINS, "Quà chào mừng");
+  const initialUnits = toUnits(INITIAL_COINS);
+  const info = db.prepare("INSERT INTO users(username,email,password_hash,coins,full_name,phone) VALUES(?,?,?,?,?,?)").run(username, email, hash, initialUnits, fullName, phone);
+  if (initialUnits) db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(info.lastInsertRowid, initialUnits, "Quà chào mừng");
   const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(info.lastInsertRowid);
   setAuthCookie(res, user);
-  res.json({ user: safeUser(user), message: `Chào mừng! Bạn nhận ${INITIAL_COINS} FC xu ảo.` });
+  res.json({ user: safeUser(user), message: `Chào mừng! Bạn nhận ${fromUnits(initialUnits)} FC xu ảo.` });
 });
 
 app.post("/api/login", authLimiter, (req, res) => {
   const identifier = String(req.body.identifier || req.body.email || "").trim();
   const password = String(req.body.password || "");
   const normalized = identifier.toLowerCase();
-  // Admins continue to use email. Members use phone; legacy accounts may use email until they add a phone.
   const row = db.prepare("SELECT * FROM users WHERE (role='admin' AND lower(email)=?) OR (role='member' AND (phone=? OR (phone IS NULL AND lower(email)=?)))").get(normalized, identifier.replace(/[\s().-]/g, ""), normalized);
   if (!row || !bcrypt.compareSync(password, row.password_hash)) return res.status(401).json({ error: "Số điện thoại/email hoặc mật khẩu không đúng." });
   setAuthCookie(res, row);
@@ -160,79 +178,164 @@ app.post("/api/logout", (req, res) => {
 app.get("/api/me", requireAuth, (req, res) => res.json({ user: safeUser(req.user), dailyClaimed: req.user.last_daily === todayUTC() }));
 
 app.post("/api/daily", requireAuth, (req, res) => {
-  if (req.user.last_daily === todayUTC()) return res.status(409).json({ error: "Bạn đã nhận xu điểm danh hôm nay." });
   const tx = db.transaction(() => {
-    db.prepare("UPDATE users SET last_daily=?, coins=coins+? WHERE id=?").run(todayUTC(), DAILY_REWARD, req.user.id);
-    db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(req.user.id, DAILY_REWARD, "Điểm danh hàng ngày");
+    const info = db.prepare("UPDATE users SET last_daily=?, coins=coins+? WHERE id=? AND (last_daily IS NULL OR last_daily<>?)")
+      .run(todayUTC(), toUnits(DAILY_REWARD), req.user.id, todayUTC());
+    if (!info.changes) throw new Error("Bạn đã nhận xu điểm danh hôm nay.");
+    db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(req.user.id, toUnits(DAILY_REWARD), "Điểm danh hàng ngày");
   });
-  tx();
+  try { tx(); } catch (e) { return res.status(409).json({ error: e.message }); }
   const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(req.user.id);
   res.json({ user: safeUser(user), message: `Bạn nhận ${DAILY_REWARD} FC.` });
 });
 
 app.get("/api/history", requireAuth, (req, res) => {
   const rows = db.prepare("SELECT amount,reason,created_at FROM coin_transactions WHERE user_id=? ORDER BY id DESC LIMIT 30").all(req.user.id);
-  res.json({ history: rows });
+  res.json({ history: rows.map(x => ({ ...x, amount: fromUnits(x.amount) })) });
 });
 app.post("/api/game/quiz", requireAuth, (req, res) => {
   const correct = String(req.body.answer || "") === "mars";
-  const reward = correct ? 20 : 0;
+  const reward = correct ? toUnits(20) : 0;
   if (reward) addCoins(req.user.id, reward, "Trả lời đúng câu đố");
   db.prepare("INSERT INTO game_events(user_id,game,result) VALUES(?,?,?)").run(req.user.id, "Đố vui", correct ? "Đúng" : "Sai");
   const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(req.user.id);
-  res.json({ correct, reward, user: safeUser(user), message: correct ? "Chính xác! +20 FC." : "Chưa đúng. Đáp án là Sao Hỏa." });
+  res.json({ correct, reward: fromUnits(reward), user: safeUser(user), message: correct ? "Chính xác! +20 FC." : "Chưa đúng. Đáp án là Sao Hỏa." });
 });
 app.post("/api/game/math", requireAuth, (req, res) => {
   if (Number(req.body.answer) !== 8) return res.status(400).json({ error: "Đáp án chưa đúng." });
   const already = db.prepare("SELECT id FROM game_events WHERE user_id=? AND game='Thử thách nhanh' AND date(created_at)=date('now')").get(req.user.id);
   if (already) return res.status(409).json({ error: "Bạn đã nhận thưởng thử thách này hôm nay." });
-  addCoins(req.user.id, 10, "Hoàn thành thử thách nhanh");
+  addCoins(req.user.id, toUnits(10), "Hoàn thành thử thách nhanh");
   db.prepare("INSERT INTO game_events(user_id,game,result) VALUES(?,?,?)").run(req.user.id, "Thử thách nhanh", "Đúng");
   const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(req.user.id);
   res.json({ user: safeUser(user), message: "Chính xác! Bạn nhận +10 FC." });
 });
-
 app.post("/api/game/guess", requireAuth, (req, res) => {
   const guess = Number(req.body.guess);
   if (!Number.isInteger(guess) || guess < 1 || guess > 5) return res.status(400).json({ error: "Nhập số nguyên từ 1 đến 5." });
-  const secret = cryptoRandomInt(1, 6);
+  const secret = crypto.randomInt(1, 6);
   const correct = guess === secret;
-  const reward = correct ? 10 : 0;
+  const reward = correct ? toUnits(10) : 0;
   if (reward) addCoins(req.user.id, reward, "Đoán số chính xác");
   db.prepare("INSERT INTO game_events(user_id,game,result) VALUES(?,?,?)").run(req.user.id, "Đoán số", correct ? "Đúng" : "Sai");
   const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(req.user.id);
-  res.json({ correct, secret, reward, user: safeUser(user), message: correct ? "Bạn đoán đúng! +10 FC." : `Chưa đúng. Số bí mật là ${secret}.` });
+  res.json({ correct, secret, reward: fromUnits(reward), user: safeUser(user), message: correct ? "Bạn đoán đúng! +10 FC." : `Chưa đúng. Số bí mật là ${secret}.` });
 });
-function cryptoRandomInt(min, max) { return require("crypto").randomInt(min, max); }
+
+// Quay hũ: mỗi lượt trừ 0,10 FC; kết quả được tạo ở máy chủ.
+app.post("/api/game/slot", requireAuth, (req, res) => {
+  const outcome = crypto.randomInt(0, 100);
+  let symbols, payout = 0, label;
+  if (outcome < 2) { symbols = ["💎","💎","💎"]; payout = 200; label = "Nổ hũ lớn!"; }
+  else if (outcome < 10) { symbols = ["⭐","⭐","⭐"]; payout = 50; label = "Ba ngôi sao!"; }
+  else if (outcome < 30) { symbols = ["🍀","🍀","🍀"]; payout = 20; label = "Bộ ba may mắn!"; }
+  else { const pool = ["🍒","🍋","🍇","🔔","🍀","⭐"]; symbols = [pool[crypto.randomInt(pool.length)], pool[crypto.randomInt(pool.length)], pool[crypto.randomInt(pool.length)]]; label = "Chưa trúng thưởng."; }
+  const tx = db.transaction(() => {
+    const u = db.prepare("SELECT coins FROM users WHERE id=?").get(req.user.id);
+    if (!u || u.coins < 1) throw new Error("Bạn cần ít nhất 0,10 FC để chơi.");
+    db.prepare("UPDATE users SET coins=coins-1+? WHERE id=?").run(payout, req.user.id);
+    db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(req.user.id, -1, "Quay hũ - phí lượt chơi");
+    if (payout) db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(req.user.id, payout, "Quay hũ - tiền thưởng");
+    db.prepare("INSERT INTO game_events(user_id,game,result) VALUES(?,?,?)").run(req.user.id, "Quay hũ", `${symbols.join(" ")} | thưởng ${fromUnits(payout)} FC`);
+  });
+  try { tx(); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(req.user.id);
+  res.json({ symbols, payout: fromUnits(payout), user: safeUser(user), message: label + (payout ? ` Nhận ${fromUnits(payout)} FC.` : "") });
+});
+
+// Bắn cá: phí 0,10 FC cho một lượt 12 giây; thưởng tối đa 0,80 FC/lượt.
+const fishRounds = new Map();
+app.post("/api/game/fish/start", requireAuth, (req, res) => {
+  const roundId = crypto.randomBytes(18).toString("hex");
+  const tx = db.transaction(() => {
+    const u = db.prepare("SELECT coins FROM users WHERE id=?").get(req.user.id);
+    if (!u || u.coins < 1) throw new Error("Bạn cần ít nhất 0,10 FC để chơi.");
+    db.prepare("UPDATE users SET coins=coins-1 WHERE id=?").run(req.user.id);
+    db.prepare("INSERT INTO coin_transactions(user_id,amount,reason) VALUES(?,?,?)").run(req.user.id, -1, "Bắn cá - phí lượt chơi");
+    db.prepare("INSERT INTO game_events(user_id,game,result) VALUES(?,?,?)").run(req.user.id, "Bắn cá", "Bắt đầu lượt chơi");
+  });
+  try { tx(); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const startedAt = Date.now();
+fishRounds.set(roundId, {
+  userId: req.user.id,
+  finishAt: startedAt + 12000,
+  expires: startedAt + 20000,
+  used: false
+});
+  const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?").get(req.user.id);
+  res.json({ roundId, duration: 12000, user: safeUser(user) });
+});
+
+app.post("/api/game/fish/finish", requireAuth, (req, res) => {
+  const roundId = String(req.body.roundId || "");
+  const round = fishRounds.get(roundId);
+
+  if (!round || round.userId !== req.user.id || round.used) {
+    return res.status(400).json({ error: "Lượt bắn cá không hợp lệ hoặc đã sử dụng." });
+  }
+
+  if (Date.now() < round.finishAt) {
+    return res.status(400).json({ error: "Bạn chưa hoàn thành lượt chơi." });
+  }
+
+  if (Date.now() > round.expires) {
+    fishRounds.delete(roundId);
+    return res.status(400).json({ error: "Lượt bắn cá đã hết hạn." });
+  }
+
+  round.used = true;
+  fishRounds.delete(roundId);
+
+  const hits = crypto.randomInt(0, 9);
+  const reward = hits;
+
+  if (reward) {
+    addCoins(req.user.id, reward, `Bắn cá - bắt được ${hits} cá`);
+  }
+
+  db.prepare("INSERT INTO game_events(user_id,game,result) VALUES(?,?,?)")
+    .run(req.user.id, "Bắn cá", `Bắt ${hits} cá; thưởng ${fromUnits(reward)} FC`);
+
+  const user = db.prepare("SELECT id,username,email,role,coins,created_at,full_name,phone FROM users WHERE id=?")
+    .get(req.user.id);
+
+  res.json({
+    hits,
+    reward: fromUnits(reward),
+    user: safeUser(user),
+    message: `Bạn bắt được ${hits} cá và nhận ${fromUnits(reward)} FC.`
+  });
+});
 
 app.get("/api/leaderboard", (req, res) => {
-  const rows = db.prepare("SELECT username,coins FROM users WHERE role='member' ORDER BY coins DESC, id ASC LIMIT 10").all();
+  const rows = db.prepare("SELECT username,coins FROM users WHERE role='member' ORDER BY coins DESC, id ASC LIMIT 10").all()
+    .map(x => ({ ...x, coins: fromUnits(x.coins) }));
   res.json({ leaderboard: rows });
 });
-
-// Admin: dashboard, user management and audited coin adjustments.
 app.get("/api/admin/summary", requireAuth, requireAdmin, (req, res) => {
   const users = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='member'").get().n;
   const coins = db.prepare("SELECT COALESCE(SUM(coins),0) AS n FROM users WHERE role='member'").get().n;
   const events = db.prepare("SELECT COUNT(*) AS n FROM game_events").get().n;
-  res.json({ users, coins, events });
+  res.json({ users, coins: fromUnits(coins), events });
 });
 app.get("/api/admin/users", requireAuth, requireAdmin, (req, res) => {
-  const rows = db.prepare("SELECT id,username,full_name,phone,email,role,coins,created_at FROM users ORDER BY id DESC LIMIT 200").all();
+  const rows = db.prepare("SELECT id,username,full_name,phone,email,role,coins,created_at FROM users ORDER BY id DESC LIMIT 200").all()
+    .map(x => ({ ...x, coins: fromUnits(x.coins) }));
   res.json({ users: rows });
 });
 app.post("/api/admin/coins", requireAuth, requireAdmin, (req, res) => {
-  const userId = Number(req.body.userId), amount = Number(req.body.amount), reason = String(req.body.reason || "").trim().slice(0,100);
-  if (!Number.isInteger(userId) || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 100000 || reason.length < 3)
+  const userId = Number(req.body.userId), amount = toUnits(req.body.amount), reason = String(req.body.reason || "").trim().slice(0,100);
+  if (!Number.isInteger(userId) || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1000000 || reason.length < 3)
     return res.status(400).json({ error: "Thông tin điều chỉnh xu không hợp lệ." });
   try {
     const balance = addCoins(userId, amount, "Quản trị: " + reason);
-    res.json({ balance, message: "Đã cập nhật xu và lưu lịch sử." });
+    res.json({ balance: fromUnits(balance), message: "Đã cập nhật xu và lưu lịch sử." });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.get("/api/admin/transactions", requireAuth, requireAdmin, (req, res) => {
   const rows = db.prepare(`SELECT t.id,u.username,u.email,t.amount,t.reason,t.created_at
-    FROM coin_transactions t JOIN users u ON u.id=t.user_id ORDER BY t.id DESC LIMIT 100`).all();
+    FROM coin_transactions t JOIN users u ON u.id=t.user_id ORDER BY t.id DESC LIMIT 100`).all()
+    .map(x => ({ ...x, amount: fromUnits(x.amount) }));
   res.json({ transactions: rows });
 });
 
