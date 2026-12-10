@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hiệu ứng chữ tiền bằng CSS</title>
+<meta name="claude:search" content="Trang demo hiệu ứng chữ tiền (cash money text effect) bằng CSS thuần. Người dùng gõ chữ, chọn kiểu tiền xanh hoặc vàng, chỉnh cỡ chữ và độ nổi 3D, rồi sao chép đoạn CSS. Giống các vector text effect trên kho ảnh stock.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&display=swap">
+<style>
+:root{
+  --bg:#f3f1ea; --panel:#ffffff; --text:#1d2a22; --muted:#5d6b62; --line:#d6d9d0; --accent:#1f6b3f;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#101612; --panel:#18211b; --text:#e6efe8; --muted:#97a69b; --line:#2b382f; --accent:#5fc58a; }
+}
+:root[data-theme="dark"]{ --bg:#101612; --panel:#18211b; --text:#e6efe8; --muted:#97a69b; --line:#2b382f; --accent:#5fc58a; }
+html{ scroll-padding-top:env(safe-area-inset-top,0px); }
+*,*::before,*::after{ box-sizing:border-box; }
+body{ margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main{ max-width:880px; margin:0 auto; padding:20px 16px 40px; }
+h1{ font-size:1.3rem; margin:0 0 4px; }
+p.sub{ margin:0 0 16px; color:var(--muted); }
+.stage{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:28px 12px; display:flex; justify-content:center; overflow:hidden; min-height:200px; align-items:center; }
+.money{ position:relative; display:inline-block; font-family:"Alfa Slab One",Impact,"Arial Black",sans-serif; line-height:1; letter-spacing:.02em; white-space:nowrap; z-index:0; }
+.money .face{ display:block; color:transparent; -webkit-background-clip:text; background-clip:text; -webkit-text-stroke:2px var(--edge); background-image:var(--tex); }
+.money::before{ content:attr(data-text); position:absolute; inset:0; color:var(--edge); z-index:-1; text-shadow:var(--extrude); -webkit-text-stroke:2px var(--edge); }
+.controls{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin:16px 0; }
+label{ display:flex; flex-direction:column; gap:6px; font-size:.9rem; color:var(--muted); }
+input[type=text]{ font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+input[type=range]{ width:100%; accent-color:var(--accent); }
+.seg{ display:flex; gap:8px; }
+.seg button,.copy{ font:inherit; padding:8px 14px; border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:8px; cursor:pointer; }
+.seg button[aria-pressed=true]{ background:var(--accent); color:#fff; border-color:var(--accent); }
+.seg button:focus-visible,.copy:focus-visible,input:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+h2{ font-size:1rem; margin:22px 0 8px; }
+pre{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin:0; overflow-x:auto; font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+.note{ color:var(--muted); font-size:.9rem; margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hiệu ứng chữ tiền bằng CSS</h1>
+  <p class="sub">Gõ chữ, chọn kiểu và chỉnh độ nổi. Đoạn CSS bên dưới cập nhật theo.</p>
+
+  <div class="stage"><div class="money" id="money" data-text="CASH"><span class="face" id="face">CASH</span></div></div>
+
+  <div class="controls">
+    <label>Chữ hiển thị
+      <input type="text" id="txt" value="CASH" maxlength="14">
+    </label>
+    <label>Kiểu
+      <div class="seg" id="seg">
+        <button type="button" data-k="green" aria-pressed="true">Tiền xanh</button>
+        <button type="button" data-k="gold" aria-pressed="false">Vàng</button>
+      </div>
+    </label>
+    <label>Cỡ chữ: <span id="sizeV">120</span>px
+      <input type="range" id="size" min="40" max="180" value="120">
+    </label>
+    <label>Độ nổi 3D: <span id="depthV">8</span>px
+      <input type="range" id="depth" min="0" max="16" value="8">
+    </label>
+  </div>
+
+  <h2>Đoạn CSS</h2>
+  <pre id="code"></pre>
+  <p style="margin-top:10px"><button type="button" class="copy" id="copy">Sao chép CSS</button> <span id="msg" class="note"></span></p>
+  <p class="note">Hiệu ứng làm từ hai lớp: lớp trên tô chữ bằng hoa văn tờ tiền (các đường chéo và vòng tròn lặp), lớp dưới là cùng chữ đó với bóng xếp chồng để tạo độ dày.</p>
+</main>
+
+<script>
+const TEX = {
+  green: { edge:"#0e3b22", dark:"#0a2a18", tex:
+    "repeating-radial-gradient(circle at 30% 50%, rgba(255,255,255,.18) 0 2px, transparent 2px 9px)," +
+    "repeating-linear-gradient(45deg, rgba(0,60,30,.35) 0 2px, transparent 2px 6px)," +
+    "linear-gradient(180deg,#b7e3a4 0%,#6fbf73 45%,#2f8f55 100%)" },
+  gold: { edge:"#5a3b05", dark:"#3a2503", tex:
+    "repeating-radial-gradient(circle at 30% 50%, rgba(255,255,255,.28) 0 2px, transparent 2px 9px)," +
+    "repeating-linear-gradient(45deg, rgba(110,70,0,.30) 0 2px, transparent 2px 6px)," +
+    "linear-gradient(180deg,#fff1b0 0%,#f2c744 45%,#b9801a 100%)" }
+};
+let kind = "green";
+const $ = id => document.getElementById(id);
+function extrude(n, c){ const a=[]; for(let i=1;i<=n;i++) a.push(i+"px "+i+"px 0 "+c); return a.join(", ") || "none"; }
+function render(){
+  const t = ($("txt").value || " ");
+  const s = $("size").value, d = +$("depth").value, k = TEX[kind];
+  $("sizeV").textContent = s; $("depthV").textContent = d;
+  const m = $("money");
+  m.dataset.text = t; $("face").textContent = t;
+  m.style.fontSize = s + "px";
+  m.style.setProperty("--tex", k.tex);
+  m.style.setProperty("--edge", k.edge);
+  m.style.setProperty("--extrude", extrude(d, k.dark));
+  $("code").textContent =
+`.money{ position:relative; display:inline-block;
+  font:${s}px/1 "Alfa Slab One", Impact, sans-serif; }
+.money .face{ color:transparent;
+  -webkit-background-clip:text; background-clip:text;
+  -webkit-text-stroke:2px ${k.edge};
+  background-image:
+    ${k.tex.split("),").join("),\n    ")}; }
+.money::before{ content:attr(data-text); position:absolute; inset:0;
+  color:${k.edge}; z-index:-1;
+  -webkit-text-stroke:2px ${k.edge};
+  text-shadow:${extrude(Math.min(d,3), k.dark)}${d>3?", …":""}; }
+
+<div class="money" data-text="${t}">
+  <span class="face">${t}</span>
+</div>`;
+}
+["txt","size","depth"].forEach(id => $(id).addEventListener("input", render));
+$("seg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  kind = b.dataset.k;
+  document.querySelectorAll("#seg button").forEach(x => x.setAttribute("aria-pressed", x===b));
+  render();
+});
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("code").textContent); $("msg").textContent = "Đã sao chép."; }
+  catch(e){ $("msg").textContent = "Không sao chép được. Hãy bôi đen và copy thủ công."; }
+});
+render();
+</script>
+</body>
+</html>
