@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Trị Cộng Điểm Giải Trí</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #120428; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .admin-box { background: #1f0c3d; padding: 30px; border-radius: 15px; border: 2px solid #20bf6b; width: 90%; max-width: 450px; text-align: center; box-shadow: 0 8px 25px rgba(0,0,0,0.6); }
+        h2 { color: #26de81; margin-top: 0; }
+        input { width: 85%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #4b2c82; background: #0d021f; color: #fff; font-size: 16px; }
+        button { background: #20bf6b; color: #fff; border: none; padding: 12px 30px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #26de81; }
+        .player-list { margin-top: 25px; text-align: left; background: #0d021f; padding: 15px; border-radius: 10px; max-height: 200px; overflow-y: auto; }
+        .player-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #2b1055; }
+        #status { margin-top: 15px; font-weight: bold; color: #fed330; }
+    </style>
+</head>
+<body>
+<div class="admin-box">
+    <h2>🛠️ BẢNG QUẢN TRỊ CỘNG ĐIỂM</h2>
+    <div id="authBox">
+        <input type="password" id="adminPass" placeholder="Nhập mật khẩu Admin (Mặc định: 123456)">
+        <br>
+        <button onclick="checkAdmin()">ĐĂNG NHẬP ADMIN</button>
+    </div>
+    <div id="controlBox" style="display: none;">
+        <input type="text" id="targetUser" placeholder="Nhập ID người chơi (vd: quy123)">
+        <input type="number" id="addAmount" placeholder="Số điểm ảo muốn cộng (vd: 5000)">
+        <br>
+        <button onclick="addPoints()">➕ CỘNG ĐIỂM NGAY</button>
+        <div id="status"></div>
+        <div class="player-list">
+            <strong>📋 Danh sách người chơi hiện có:</strong>
+            <div id="playersContainer" style="margin-top: 10px;">Đang tải...</div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    const baseUrl = "https://gstatic.com" + "firebasejs/10.8.0/";
+    const { initializeApp } = await import(baseUrl + "firebase-app.js");
+    const { getDatabase, ref, get, set, onValue } = await import(baseUrl + "firebase-database.js");
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDXSclNfNt-gU89naMfCH5-Djrx15rWcJM",
+        authDomain: "https://firebaseapp.com",
+        databaseURL: "https://firebaseio.com",
+        projectId: "tyquy-657d4",
+        storageBucket: "tyquy-657d4.firebasestorage.app",
+        messagingSenderId: "527443818804",
+        appId: "1:527443818804:web:0329e3858717be2ba18d61",
+        measurementId: "G-3WH3W6RD7X"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    window.checkAdmin = function() {
+        if (document.getElementById('adminPass').value === "123456") {
+            document.getElementById('authBox').style.display = 'none';
+            document.getElementById('controlBox').style.display = 'block';
+            loadPlayers();
+        } else alert("Sai mật khẩu Admin!");
+    };
+
+    window.addPoints = async function() {
+        const userId = document.getElementById('targetUser').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+        const amount = parseInt(document.getElementById('addAmount').value);
+        if (!userId || isNaN(amount) || amount <= 0) {
+            document.getElementById('status').innerText = "⚠️ Vui lòng nhập đúng ID và số điểm lớn hơn 0!";
+            return;
+        }
+        const userRef = ref(db, 'players/' + userId);
+        const snapshot = await get(userRef);
+        const updatedPoints = (snapshot.exists() ? snapshot.val().points : 0) + amount;
+        await set(userRef, { points: updatedPoints });
+        document.getElementById('status').innerText = `✅ Đã cộng +${amount} điểm cho [${userId}]. Tổng mới: ${updatedPoints}`;
+        document.getElementById('addAmount').value = "";
+    };
+
+    function loadPlayers() {
+        onValue(ref(db, 'players'), (snapshot) => {
+            const container = document.getElementById('playersContainer');
+            container.innerHTML = "";
+            if (!snapshot.exists()) { container.innerHTML = "Chưa có người chơi nào."; return; }
+            for (const [id, info] of Object.entries(snapshot.val())) {
+                container.innerHTML += `<div class="player-item"><span>👤 <strong>${id}</strong></span><span style="color: #fed330;">${info.points} điểm</span></div>`;
+            }
+        });
+    }
+</script>
+</body>
+</html>
