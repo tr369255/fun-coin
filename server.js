@@ -341,3 +341,100 @@ app.get("/api/admin/transactions", requireAuth, requireAdmin, (req, res) => {
 
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.listen(PORT, () => console.log(`FUN COIN is running on port ${PORT}`));
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quay Hũ Vui</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:linear-gradient(160deg,#2b0a3d,#5a1a6e);font-family:Arial,sans-serif;color:#fff}
+  .may{background:#1c0628;border:4px solid #f5c542;border-radius:20px;padding:24px;width:340px;text-align:center;
+       box-shadow:0 0 30px rgba(245,197,66,.4)}
+  h1{margin:0 0 12px;color:#f5c542}
+  .cuon{display:flex;gap:10px;justify-content:center;margin:16px 0}
+  .o{width:90px;height:90px;background:#fff;border-radius:12px;font-size:56px;line-height:90px;color:#000}
+  .quay .o{animation:rung .1s infinite}
+  @keyframes rung{50%{transform:translateY(-4px)}}
+  button{background:#f5c542;border:none;border-radius:10px;padding:12px 20px;font-size:18px;font-weight:bold;cursor:pointer;margin:4px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  select{font-size:16px;padding:6px;border-radius:8px}
+  #tb{min-height:24px;margin:10px 0;font-weight:bold}
+  .bang{font-size:13px;opacity:.8;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="may">
+  <h1>🎰 QUAY HŨ VUI</h1>
+  <div>Xu ảo: <b id="xu">1000</b></div>
+  <div class="cuon" id="cuon">
+    <div class="o">🍒</div><div class="o">🍋</div><div class="o">⭐</div>
+  </div>
+  <div>Cược:
+    <select id="cuoc"><option>10</option><option>50</option><option>100</option></select>
+  </div>
+  <div id="tb">Bấm QUAY để chơi!</div>
+  <button id="nut">QUAY</button>
+  <button id="nap">Lấy lại 1000 xu</button>
+  <div class="bang">3 giống nhau: 🍒x5 🍋x8 🍇x10 ⭐x20 💎x50 7️⃣x100<br>2 giống nhau: hoàn lại tiền cược<br>Xu ảo chỉ để giải trí, không đổi thành tiền.</div>
+</div>
+
+<script>
+  // Bieu tuong, ty le xuat hien (trong so) va he so thuong
+  const BT = [
+    {k:'🍒', w:30, x:5},
+    {k:'🍋', w:25, x:8},
+    {k:'🍇', w:20, x:10},
+    {k:'⭐', w:12, x:20},
+    {k:'💎', w:8,  x:50},
+    {k:'7️⃣', w:5,  x:100}
+  ];
+  let xu = 1000;
+  const $ = id => document.getElementById(id);
+
+  function ngauNhien(){
+    const tong = BT.reduce((s,b)=>s+b.w,0);
+    let r = Math.random()*tong;
+    for (const b of BT){ if ((r -= b.w) < 0) return b; }
+    return BT[0];
+  }
+
+  function capNhat(){
+    $('xu').textContent = xu;
+    $('nap').style.display = xu < 10 ? 'inline-block' : 'none';
+  }
+
+  $('nut').onclick = () => {
+    const cuoc = +$('cuoc').value;
+    if (xu < cuoc){ $('tb').textContent = 'Không đủ xu!'; return; }
+    xu -= cuoc; capNhat();
+    $('nut').disabled = true;
+    $('cuon').classList.add('quay');
+    const o = [...document.querySelectorAll('.o')];
+    const chay = setInterval(()=> o.forEach(e => e.textContent = ngauNhien().k), 80);
+
+    setTimeout(() => {
+      clearInterval(chay);
+      $('cuon').classList.remove('quay');
+      const kq = [ngauNhien(), ngauNhien(), ngauNhien()];
+      o.forEach((e,i) => e.textContent = kq[i].k);
+
+      let thuong = 0;
+      if (kq[0].k === kq[1].k && kq[1].k === kq[2].k) thuong = cuoc * kq[0].x;
+      else if (kq[0].k === kq[1].k || kq[1].k === kq[2].k || kq[0].k === kq[2].k) thuong = cuoc;
+
+      xu += thuong;
+      $('tb').textContent = thuong > cuoc ? '🎉 NỔ HŨ! +' + thuong + ' xu'
+                          : thuong === cuoc ? 'Hoàn lại ' + cuoc + ' xu'
+                          : 'Chúc may mắn lần sau!';
+      $('nut').disabled = false;
+      capNhat();
+    }, 1500);
+  };
+
+  $('nap').onclick = () => { xu = 1000; capNhat(); $('tb').textContent = 'Đã có lại 1000 xu ảo.'; };
+  capNhat();
+</script>
+</body>
+</html>
