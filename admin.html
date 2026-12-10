@@ -37,57 +37,66 @@
     </div>
 </div>
 
-<script type="module">
-    const baseUrl = "https://gstatic.com" + "firebasejs/10.8.0/";
-    const { initializeApp } = await import(baseUrl + "firebase-app.js");
-    const { getDatabase, ref, get, set, onValue } = await import(baseUrl + "firebase-database.js");
-
-    const firebaseConfig = {
-        apiKey: "AIzaSyDXSclNfNt-gU89naMfCH5-Djrx15rWcJM",
-        authDomain: "https://firebaseapp.com",
-        databaseURL: "https://firebaseio.com",
-        projectId: "tyquy-657d4",
-        storageBucket: "tyquy-657d4.firebasestorage.app",
-        messagingSenderId: "527443818804",
-        appId: "1:527443818804:web:0329e3858717be2ba18d61",
-        measurementId: "G-3WH3W6RD7X"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    window.checkAdmin = function() {
-        if (document.getElementById('adminPass').value === "123456") {
+<script>
+ const DB_URL = "https://tyquy-657d4-default-rtdb." + "firebaseio.com";
+    function checkAdmin() {
+        const pass = document.getElementById('adminPass').value.trim();
+        if (pass === "123456") {
             document.getElementById('authBox').style.display = 'none';
             document.getElementById('controlBox').style.display = 'block';
             loadPlayers();
-        } else alert("Sai mật khẩu Admin!");
-    };
+            setInterval(loadPlayers, 3000);
+        } else {
+            alert("Sai mật khẩu Admin!");
+        }
+    }
 
-    window.addPoints = async function() {
+    async function addPoints() {
         const userId = document.getElementById('targetUser').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
         const amount = parseInt(document.getElementById('addAmount').value);
+        const statusEl = document.getElementById('status');
+
         if (!userId || isNaN(amount) || amount <= 0) {
-            document.getElementById('status').innerText = "⚠️ Vui lòng nhập đúng ID và số điểm lớn hơn 0!";
+            statusEl.innerText = "⚠️ Vui lòng nhập đúng ID và số điểm lớn hơn 0!";
             return;
         }
-        const userRef = ref(db, 'players/' + userId);
-        const snapshot = await get(userRef);
-        const updatedPoints = (snapshot.exists() ? snapshot.val().points : 0) + amount;
-        await set(userRef, { points: updatedPoints });
-        document.getElementById('status').innerText = `✅ Đã cộng +${amount} điểm cho [${userId}]. Tổng mới: ${updatedPoints}`;
-        document.getElementById('addAmount').value = "";
-    };
 
-    function loadPlayers() {
-        onValue(ref(db, 'players'), (snapshot) => {
+        statusEl.innerText = "⏳ Đang cộng điểm...";
+        try {
+            const res = await fetch(DB_URL + "/" + userId + ".json");
+            const data = await res.json();
+            const currentPoints = (data && typeof data.points === 'number') ? data.points : 0;
+            const updatedPoints = currentPoints + amount;
+
+            await fetch(DB_URL + "/" + userId + ".json", {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ points: updatedPoints })
+            });
+
+            statusEl.innerText = "✅ Đã cộng +" + amount + " điểm cho [" + userId + "]. Tổng mới: " + updatedPoints;
+            document.getElementById('addAmount').value = "";
+            loadPlayers();
+        } catch (err) {
+            statusEl.innerText = "❌ Lỗi kết nối mạng, vui lòng thử lại!";
+        }
+    }
+
+    async function loadPlayers() {
+        try {
+            const res = await fetch(DB_URL + ".json");
+            const data = await res.json();
             const container = document.getElementById('playersContainer');
-            container.innerHTML = "";
-            if (!snapshot.exists()) { container.innerHTML = "Chưa có người chơi nào."; return; }
-            for (const [id, info] of Object.entries(snapshot.val())) {
-                container.innerHTML += `<div class="player-item"><span>👤 <strong>${id}</strong></span><span style="color: #fed330;">${info.points} điểm</span></div>`;
+            if (!data) {
+                container.innerHTML = "Chưa có người chơi nào.";
+                return;
             }
-        });
+            let html = "";
+            for (const [id, info] of Object.entries(data)) {
+                html += '<div class="player-item"><span>👤 <strong>' + id + '</strong></span><span style="color: #fed330;">' + (info.points || 0) + ' điểm</span></div>';
+            }
+            container.innerHTML = html;
+        } catch (e) {}
     }
 </script>
 </body>
