@@ -192,3 +192,11 @@
 </script>
 </body>
 </html>
+    function goToFishGame() {
+        if (!currentUser) {
+            alert("Vui lòng đăng nhập trước khi vào Bắn Cá!");
+            return;
+        }
+        localStorage.setItem('tyquy_user', currentUser);
+        window.location.href = "banca.html?user=" + encodeURIComponent(currentUser);
+    }
