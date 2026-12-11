@@ -3,32 +3,132 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quay Hũ 5 Cột Giải Trí</title>
+    <title>Quay Hũ 5 Cột 3D Giải Trí</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: radial-gradient(circle, #2b1055, #120428); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-        .game-container { background: #1f0c3d; padding: 25px 35px; border-radius: 20px; box-shadow: 0 10px 35px rgba(0,0,0,0.7); text-align: center; border: 3px solid #f7b731; max-width: 550px; width: 90%; }
-        h1 { color: #fed330; margin: 5px 0 15px 0; font-size: 25px; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(circle at top, #3c1361, #0d021f 80%);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .game-container {
+            background: linear-gradient(180deg, #2a0e54 0%, #15052e 100%);
+            padding: 25px 30px;
+            border-radius: 26px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.85), inset 0 2px 10px rgba(255,215,0,0.4);
+            text-align: center;
+            border: 4px solid #f7b731;
+            max-width: 560px;
+            width: 90%;
+            position: relative;
+        }
+        h1 {
+            background: linear-gradient(180deg, #fff200, #f7b731);
+            -webkit-background-clip: text;
+             -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 3px 4px rgba(0,0,0,0.7));
+            margin: 5px 0 15px 0;
+            font-size: 26px;
+            font-weight: 900;
+        }
         .auth-tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
         .tab-btn { background: #120428; color: #a5b1c2; border: 1px solid #4b2c82; padding: 8px 20px; border-radius: 20px; cursor: pointer; font-weight: bold; }
-        .tab-btn.active { background: #8854d0; color: #fff; border-color: #fed330; }
-        .login-box input { padding: 12px 15px; font-size: 16px; border-radius: 8px; border: 2px solid #8854d0; background: #120428; color: #fff; width: 75%; margin-bottom: 10px; outline: none; }
-        .stats { display: flex; justify-content: space-between; background: #120428; padding: 12px 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #4b2c82; font-size: 16px; }
-        .grid-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; background: #0d021f; padding: 15px; border-radius: 12px; border: 2px solid #8854d0; margin-bottom: 20px; }
+        .tab-btn.active { background: linear-gradient(180deg, #a55eea, #8854d0); color: #fff; border-color: #fed330; box-shadow: 0 4px 12px rgba(136,84,208,0.5); }
+        .login-box input { padding: 12px 15px; font-size: 16px; border-radius: 10px; border: 2px solid #8854d0; background: #0d021f; color: #fff; width: 75%; margin-bottom: 10px; outline: none; box-shadow: inset 0 2px 6px rgba(0,0,0,0.6); }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            background: linear-gradient(180deg, #160630, #0a0118);
+            padding: 12px 18px;
+            border-radius: 14px;
+            margin-bottom: 20px;
+            border: 2px solid #5f27cd;
+            box-shadow: inset 0 3px 8px rgba(0,0,0,0.8);
+            font-size: 16px;
+        }
+        .grid-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            background: linear-gradient(180deg, #070112 0%, #160530 50%, #070112 100%);
+            padding: 16px;
+            border-radius: 18px;
+            border: 3px solid #d4af37;
+            box-shadow: inset 0 12px 25px rgba(0,0,0,0.95), inset 0 -12px 25px rgba(0,0,0,0.95), 0 6px 20px rgba(0,0,0,0.7);
+            margin-bottom: 22px;
+        }
         .column { display: flex; flex-direction: column; gap: 10px; }
-        .cell { height: 70px; background: linear-gradient(180deg, #fff, #e6e6e6); color: #000; font-size: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 2px solid #d1d8e0; }
-        .cell.win { border: 3px solid #20bf6b; background: #e3fcef; transform: scale(1.06); box-shadow: 0 0 15px #20bf6b; }
-        .btn-main { background: linear-gradient(180deg, #eb3b5a, #fc5c65); color: white; border: none; padding: 14px 35px; font-size: 18px; font-weight: bold; border-radius: 30px; cursor: pointer; transition: 0.2s; margin-top: 5px; }
-        .btn-main:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
-        .btn-main:disabled { background: #57606f; cursor: not-allowed; }
+        .cell {
+            height: 74px;
+            background: radial-gradient(circle at 30% 25%, #3b2d71, #191138);
+            font-size: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            border: 2px solid #6c5ce7;
+            box-shadow: 0 5px 0 #0c0721, inset 0 2px 6px rgba(255,255,255,0.25);
+            text-shadow: 0 5px 8px rgba(0,0,0,0.75);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
+        }
+        .cell.spinning {
+            filter: blur(1.8px);
+            transform: scaleY(1.08);
+            background: radial-gradient(circle, #2d3436, #0f1419);
+        }
+        @keyframes bounceStop {
+            0% { transform: translateY(-10px) scale(0.95); }
+            60% { transform: translateY(4px) scale(1.03); }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .cell.stopped {
+            animation: bounceStop 0.25s ease-out;
+        }
+        @keyframes winPulse {
+            0%, 100% { transform: scale(1.06); box-shadow: 0 0 18px #fed330, inset 0 0 12px #fff; }
+            50% { transform: scale(1.12); box-shadow: 0 0 30px #20bf6b, inset 0 0 18px #fff; }
+        }
+        .cell.win {
+            border: 3px solid #fed330;
+            background: radial-gradient(circle, #20bf6b, #0b532c);
+            animation: winPulse 0.8s infinite;
+            z-index: 2;
+        }
+        .btn-main {
+            background: linear-gradient(180deg, #ff6b81 0%, #eb3b5a 50%, #b33939 100%);
+            color: white;
+            border: 2px solid #ffcccc;
+            padding: 15px 38px;
+            font-size: 18px;
+            font-weight: 900;
+            border-radius: 35px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #701c1c, 0 12px 20px rgba(0,0,0,0.6);
+            text-shadow: 0 2px 3px rgba(0,0,0,0.5);
+            transition: all 0.1s;
+            margin-top: 5px;
+        }
+        .btn-main:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn-main:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #701c1c; }
+        .btn-main:disabled { background: #57606f; border-color: #747d8c; box-shadow: 0 4px 0 #2f3542; cursor: not-allowed; }
         #authMsg { color: #fed330; font-size: 14px; margin-top: 10px; min-height: 20px; font-weight: bold; }
-        #message { margin-top: 18px; font-size: 16px; min-height: 24px; color: #45aaf2; font-weight: bold; }
+        #message { margin-top: 18px; font-size: 17px; min-height: 24px; color: #45aaf2; font-weight: bold; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
         .disclaimer { margin-top: 20px; font-size: 12px; color: #a5b1c2; }
     </style>
 </head>
 <body>
 <div class="game-container">
-    <img src="images/logo.jfif" alt="Logo" style="width: 110px; border-radius: 20px; margin-bottom: 5px;">
-    <h1>🎰 QUAY HŨ 5 CỘT GIẢI TRÍ</h1>
+    <img src="images/logo.jfif" alt="Logo" style="width: 105px; border-radius: 22px; border: 2px solid #f7b731; box-shadow: 0 6px 15px rgba(0,0,0,0.6); margin-bottom: 5px;">
+    <h1>🎰 QUAY HŨ 5 CỘT 3D</h1>
 
     <div id="loginSection" class="login-box">
         <div class="auth-tabs">
@@ -50,11 +150,11 @@
             <span>Mức quay: <strong>200</strong></span>
         </div>
         <div class="grid-board">
-            <div class="column"><div class="cell" id="c0-r0">🍒</div><div class="cell" id="c0-r1">💎</div><div class="cell" id="c0-r2">🍋</div></div>
-            <div class="column"><div class="cell" id="c1-r0">🍇</div><div class="cell" id="c1-r1">💎</div><div class="cell" id="c1-r2">🍉</div></div>
-            <div class="column"><div class="cell" id="c2-r0">🔔</div><div class="cell" id="c2-r1">7️⃣</div><div class="cell" id="c2-r2">🍒</div></div>
-            <div class="column"><div class="cell" id="c3-r0">🍋</div><div class="cell" id="c3-r1">💎</div><div class="cell" id="c3-r2">🍇</div></div>
-            <div class="column"><div class="cell" id="c4-r0">🍉</div><div class="cell" id="c4-r1">🔔</div><div class="cell" id="c4-r2">7️⃣</div></div>
+            <div class="column"><div class="cell" id="c0-r0">🐵</div><div class="cell" id="c0-r1">👑</div><div class="cell" id="c0-r2">🥁</div></div>
+            <div class="column"><div class="cell" id="c1-r0">🎪</div><div class="cell" id="c1-r1">👑</div><div class="cell" id="c1-r2">🎩</div></div>
+            <div class="column"><div class="cell" id="c2-r0">🤹</div><div class="cell" id="c2-r1">🃏</div><div class="cell" id="c2-r2">🐵</div></div>
+            <div class="column"><div class="cell" id="c3-r0">🥁</div><div class="cell" id="c3-r1">👑</div><div class="cell" id="c3-r2">🎪</div></div>
+            <div class="column"><div class="cell" id="c4-r0">🎩</div><div class="cell" id="c4-r1">🤹</div><div class="cell" id="c4-r2">🃏</div></div>
         </div>
         <button id="spinBtn" class="btn-main" onclick="startSpin()">QUAY NGAY (200 điểm)</button>
         <div id="message">Chúc bạn chơi game giải trí vui vẻ!</div>
@@ -64,34 +164,51 @@
 </div>
 
 <script>
- const DB_URL = "https://tyquy-657d4-default-rtdb." + "firebaseio.com/players";
-const symbols = ['🐵', '🥁', '🎪', '🤹', '🎩', '🃏', '👑'];
-
+    const DB_URL = ["https://tyquy-657d4-default-rtdb", "firebaseio.com/players"].join(".");
+    const symbols = ['🐵', '🥁', '🎪', '🤹', '🎩', '🃏', '👑'];
+    const payouts = { '🐵': 300, '🥁': 400, '🎪': 500, '🤹': 600, '🎩': 800, '🃏': 1000, '👑': 2500 };
 
     let authMode = "login";
     let currentUser = "", userPassword = "", points = 0, isSpinning = false;
-    const betCost = 200;
 
     function switchMode(mode) {
         authMode = mode;
-        document.getElementById('authMsg').innerText = "";
-        if (mode === 'login') {
-            document.getElementById('tabLogin').classList.add('active');
-            document.getElementById('tabRegister').classList.remove('active');
-            document.getElementById('authSubmitBtn').innerText = "ĐĂNG NHẬP CHƠI NGAY";
-        } else {
+        if (mode === 'register') {
             document.getElementById('tabRegister').classList.add('active');
             document.getElementById('tabLogin').classList.remove('active');
             document.getElementById('authSubmitBtn').innerText = "TẠO TÀI KHOẢN (+1000 ĐIỂM)";
+        } else {
+            document.getElementById('tabLogin').classList.add('active');
+            document.getElementById('tabRegister').classList.remove('active');
+            document.getElementById('authSubmitBtn').innerText = "ĐĂNG NHẬP CHƠI NGAY";
         }
+        document.getElementById('authMsg').innerText = "";
+    }
+
+    async function savePoints(newPoints) {
+        points = newPoints;
+        document.getElementById('points').innerText = points.toLocaleString('vi-VN');
+        await fetch(DB_URL + "/" + currentUser + ".json", {
+            method: 'PUT',
+            body: JSON.stringify({
+                password: userPassword,
+                points: points
+            })
+        });
+    }
+
+    function enterGame() {
+        document.getElementById('loginSection').style.display = 'none';
+        document.getElementById('gameSection').style.display = 'block';
+        document.getElementById('displayUser').innerText = currentUser;
+        document.getElementById('points').innerText = points.toLocaleString('vi-VN');
     }
 
     async function handleAuth() {
         const cleanUser = document.getElementById('usernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
         const pass = document.getElementById('passwordInput').value.trim();
         const msgEl = document.getElementById('authMsg');
-
-        if (!cleanUser || !pass) {
+                if (!cleanUser || !pass) {
             msgEl.innerText = "⚠️ Vui lòng nhập đầy đủ Tên tài khoản và Mật khẩu!";
             return;
         }
@@ -111,113 +228,70 @@ const symbols = ['🐵', '🥁', '🎪', '🤹', '🎩', '🃏', '👑'];
                 await savePoints(1000);
                 enterGame();
             } else {
-                if (!data) {
-                    msgEl.innerText = "❌ Tài khoản chưa tồn tại! Hãy bấm sang tab ĐĂNG KÝ MỚI.";
-                    return;
-                }
-                if (data.password && data.password !== pass) {
-                    msgEl.innerText = "❌ Sai mật khẩu! Vui lòng nhập lại.";
+                if (!data || data.password !== pass) {
+                    msgEl.innerText = "❌ Sai tên tài khoản hoặc mật khẩu!";
                     return;
                 }
                 currentUser = cleanUser;
-                userPassword = data.password || pass;
-                points = typeof data.points === 'number' ? data.points : 1000;
-                if (!data.password) await savePoints(points);
+                userPassword = pass;
+                points = data.points || 0;
                 enterGame();
             }
-        } catch (err) {
-            msgEl.innerText = "❌ Lỗi kết nối mạng, vui lòng thử lại!";
-        }
-    }
-
-    function enterGame() {
-        document.getElementById('points').innerText = points;
-        document.getElementById('displayUser').innerText = currentUser;
-        document.getElementById('loginSection').style.display = 'none';
-        document.getElementById('gameSection').style.display = 'block';
-        setInterval(syncPoints, 2500);
-    }
-
-    async function savePoints(newPts) {
-        points = newPts;
-        document.getElementById('points').innerText = points;
-        await fetch(DB_URL + "/" + currentUser + ".json", {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ points: points, password: userPassword })
-        });
-    }
-
-    async function syncPoints() {
-        if (!currentUser || isSpinning) return;
-        try {
-            const res = await fetch(DB_URL + "/" + currentUser + ".json");
-            const data = await res.json();
-            if (data && typeof data.points === 'number') {
-                points = data.points;
-                document.getElementById('points').innerText = points;
-            }
-        } catch (e) {}
-    }
-
-    function getRandomSymbol() { return symbols[Math.floor(Math.random() * symbols.length)]; }
-    function clearHighlights() {
-        for (let c = 0; c < 5; c++) {
-            for (let r = 0; r < 3; r++) {
-                document.getElementById(`c${c}-r${r}`).classList.remove('win');
-            }
+        } catch (error) {
+            msgEl.innerText = "❌ Lỗi kết nối máy chủ!";
         }
     }
 
     async function startSpin() {
         if (isSpinning) return;
-        if (points < betCost) {
-            document.getElementById('message').innerText = "⚠️ Bạn đã hết điểm! Liên hệ Admin để nhận thêm điểm giải trí.";
-            document.getElementById('message').style.color = "#fc5c65";
+        const bet = 200;
+        const msgEl = document.getElementById('message');
+
+        if (points < bet) {
+            msgEl.style.color = "#ff6b81";
+            msgEl.innerText = "⚠️ Không đủ điểm ảo (cần ít nhất 200 điểm)!";
             return;
         }
+
         isSpinning = true;
-        const newBalance = points - betCost;
-        await savePoints(newBalance);
-        clearHighlights();
         document.getElementById('spinBtn').disabled = true;
-        document.getElementById('message').innerText = "Đang quay các cột...";
-        document.getElementById('message').style.color = "#45aaf2";
+        msgEl.style.color = "#45aaf2";
+        msgEl.innerText = "🎰 Đang quay...";
 
-        const stopTicks = new Array(10, 14, 18, 22, 26);
-                let tick = 0;
-        let finalGrid = [
-            ['', '', ''],
-            ['', '', ''],
-            ['', '', ''],
-            ['', '', ''],
-            ['', '', '']
-        ];
+        await savePoints(points - bet);
 
-        const interval = setInterval(() => {
-            tick++;
-            for (let c = 0; c < 5; c++) {
-                if (tick < stopTicks[c]) {
-                    for (let r = 0; r < 3; r++) {
-                        document.getElementById(`c${c}-r${r}`).innerText = getRandomSymbol();
-                    }
-                } else if (tick === stopTicks[c]) {
-                    for (let r = 0; r < 3; r++) {
-                        const sym = getRandomSymbol();
-                        finalGrid[c][r] = sym;
-                        document.getElementById(`c${c}-r${r}`).innerText = sym;
-                    }
+        document.querySelectorAll('.cell').forEach(cell => cell.classList.remove('win', 'stopped'));
+
+        const resultGrid = Array.from({ length: 5 }, () =>
+            Array.from({ length: 3 }, () => symbols[Math.floor(Math.random() * symbols.length)])
+        );
+
+        for (let c = 0; c < 5; c++) {
+            const interval = setInterval(() => {
+                for (let r = 0; r < 3; r++) {
+                    const cell = document.getElementById(`c${c}-r${r}`);
+                    cell.classList.add('spinning');
+                    cell.innerText = symbols[Math.floor(Math.random() * symbols.length)];
                 }
-            }
-            if (tick >= 26) {
+            }, 70);
+
+            setTimeout(() => {
                 clearInterval(interval);
-                checkWin(finalGrid, newBalance);
-            }
-        }, 70);
+                for (let r = 0; r < 3; r++) {
+                    const cell = document.getElementById(`c${c}-r${r}`);
+                    cell.classList.remove('spinning');
+                    cell.classList.add('stopped');
+                    cell.innerText = resultGrid[c][r];
+                }
+                if (c === 4) checkWin(resultGrid);
+            }, 600 + c * 300);
+        }
     }
 
-    async function checkWin(grid, currentBalance) {
+    async function checkWin(grid) {
         let totalWin = 0;
+        const msgEl = document.getElementById('message');
+
         for (let r = 0; r < 3; r++) {
             const firstSym = grid[0][r];
             let matchCount = 1;
@@ -225,23 +299,25 @@ const symbols = ['🐵', '🥁', '🎪', '🤹', '🎩', '🃏', '👑'];
                 if (grid[c][r] === firstSym) matchCount++;
                 else break;
             }
+
             if (matchCount >= 3) {
-                let mult = (firstSym === '7️⃣' || firstSym === '💎') ? 3 : 1;
-                let rowWin = matchCount === 3 ? 300 * mult : (matchCount === 4 ? 1000 * mult : 5000 * mult);
-                totalWin += rowWin;
+                const multiplier = matchCount === 3 ? 1 : (matchCount === 4 ? 2.5 : 6);
+                totalWin += Math.round(payouts[firstSym] * multiplier);
                 for (let c = 0; c < matchCount; c++) {
                     document.getElementById(`c${c}-r${r}`).classList.add('win');
                 }
             }
         }
+
         if (totalWin > 0) {
-            await savePoints(currentBalance + totalWin);
-            document.getElementById('message').innerText = `🎉 CHÚC MỪNG! Bạn thắng +${totalWin} điểm ảo!`;
-            document.getElementById('message').style.color = "#fed330";
+            await savePoints(points + totalWin);
+            msgEl.style.color = "#fed330";
+            msgEl.innerText = `🎉 CHÚC MỪNG! Bạn thắng +${totalWin.toLocaleString('vi-VN')} điểm!`;
         } else {
-            document.getElementById('message').innerText = "Chưa trúng hàng nào, thử lại nhé!";
-            document.getElementById('message').style.color = "#a5b1c2";
+            msgEl.style.color = "#a5b1c2";
+            msgEl.innerText = "Chúc bạn may mắn lần sau!";
         }
+
         isSpinning = false;
         document.getElementById('spinBtn').disabled = false;
     }
