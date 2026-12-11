@@ -25,7 +25,7 @@
         <button onclick="checkAdmin()">ĐĂNG NHẬP ADMIN</button>
     </div>
     <div id="controlBox" style="display: none;">
-        <input type="text" id="targetUser" placeholder="Nhập ID người chơi (vd: quy123)">
+        <input type="text" id="targetUser" placeholder="Nhập ID người chơi (vd: ty123)">
         <input type="number" id="addAmount" placeholder="Số điểm ảo muốn cộng (vd: 5000)">
         <br>
         <button onclick="addPoints()">➕ CỘNG ĐIỂM NGAY</button>
@@ -38,7 +38,8 @@
 </div>
 
 <script>
- const DB_URL = "https://tyquy-657d4-default-rtdb." + "firebaseio.com";
+    const DB_URL = ["https://tyquy-657d4-default-rtdb", "firebaseio.com/players"].join(".");
+
     function checkAdmin() {
         const pass = document.getElementById('adminPass').value.trim();
         if (pass === "123456") {
@@ -65,11 +66,15 @@
         try {
             const res = await fetch(DB_URL + "/" + userId + ".json");
             const data = await res.json();
-            const currentPoints = (data && typeof data.points === 'number') ? data.points : 0;
+            if (!data) {
+                statusEl.innerText = "❌ Không tìm thấy tài khoản [" + userId + "]!";
+                return;
+            }
+            const currentPoints = (typeof data.points === 'number') ? data.points : 0;
             const updatedPoints = currentPoints + amount;
 
             await fetch(DB_URL + "/" + userId + ".json", {
-                method: 'PUT',
+                method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ points: updatedPoints })
             });
