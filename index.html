@@ -7,32 +7,42 @@
     <style>
         body { font-family: 'Segoe UI', Tahoma, sans-serif; background: radial-gradient(circle, #2b1055, #120428); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
         .game-container { background: #1f0c3d; padding: 25px 35px; border-radius: 20px; box-shadow: 0 10px 35px rgba(0,0,0,0.7); text-align: center; border: 3px solid #f7b731; max-width: 550px; width: 90%; }
-        h1 { color: #fed330; margin: 0 0 15px 0; font-size: 26px; }
-        .login-box { margin: 20px 0; }
-        .login-box input { padding: 12px 15px; font-size: 16px; border-radius: 8px; border: 2px solid #8854d0; background: #120428; color: #fff; width: 65%; margin-bottom: 12px; outline: none; }
+        h1 { color: #fed330; margin: 5px 0 15px 0; font-size: 25px; }
+        .auth-tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
+        .tab-btn { background: #120428; color: #a5b1c2; border: 1px solid #4b2c82; padding: 8px 20px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .tab-btn.active { background: #8854d0; color: #fff; border-color: #fed330; }
+        .login-box input { padding: 12px 15px; font-size: 16px; border-radius: 8px; border: 2px solid #8854d0; background: #120428; color: #fff; width: 75%; margin-bottom: 10px; outline: none; }
         .stats { display: flex; justify-content: space-between; background: #120428; padding: 12px 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #4b2c82; font-size: 16px; }
         .grid-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; background: #0d021f; padding: 15px; border-radius: 12px; border: 2px solid #8854d0; margin-bottom: 20px; }
         .column { display: flex; flex-direction: column; gap: 10px; }
         .cell { height: 70px; background: linear-gradient(180deg, #fff, #e6e6e6); color: #000; font-size: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 2px solid #d1d8e0; }
         .cell.win { border: 3px solid #20bf6b; background: #e3fcef; transform: scale(1.06); box-shadow: 0 0 15px #20bf6b; }
-        button { background: linear-gradient(180deg, #eb3b5a, #fc5c65); color: white; border: none; padding: 14px 35px; font-size: 18px; font-weight: bold; border-radius: 30px; cursor: pointer; transition: 0.2s; }
-        button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
-        button:disabled { background: #57606f; cursor: not-allowed; }
+        .btn-main { background: linear-gradient(180deg, #eb3b5a, #fc5c65); color: white; border: none; padding: 14px 35px; font-size: 18px; font-weight: bold; border-radius: 30px; cursor: pointer; transition: 0.2s; margin-top: 5px; }
+        .btn-main:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+        .btn-main:disabled { background: #57606f; cursor: not-allowed; }
+        #authMsg { color: #fed330; font-size: 14px; margin-top: 10px; min-height: 20px; font-weight: bold; }
         #message { margin-top: 18px; font-size: 16px; min-height: 24px; color: #45aaf2; font-weight: bold; }
         .disclaimer { margin-top: 20px; font-size: 12px; color: #a5b1c2; }
     </style>
 </head>
 <body>
-<div class="game-container"><img
-     src="images/logo.jfif" alt="Logo" style="width: 120px; border-radius: 20px; margin-bottom: 10px;">
-
+<div class="game-container">
+    <img src="images/logo.jfif" alt="Logo" style="width: 110px; border-radius: 20px; margin-bottom: 5px;">
     <h1>🎰 QUAY HŨ 5 CỘT GIẢI TRÍ</h1>
+
     <div id="loginSection" class="login-box">
-        <p>Nhập tên tài khoản (ID) của bạn để lưu điểm:</p>
-        <input type="text" id="usernameInput" placeholder="Ví dụ: quy123 (viết liền không dấu)">
+        <div class="auth-tabs">
+            <button id="tabLogin" class="tab-btn active" onclick="switchMode('login')">ĐĂNG NHẬP</button>
+            <button id="tabRegister" class="tab-btn" onclick="switchMode('register')">ĐĂNG KÝ MỚI</button>
+        </div>
+        <input type="text" id="usernameInput" placeholder="Tên tài khoản (ID viết liền không dấu)">
         <br>
-        <button onclick="loginUser()">VÀO CHƠI NGAY</button>
+        <input type="password" id="passwordInput" placeholder="Mật khẩu của bạn">
+        <br>
+        <button id="authSubmitBtn" class="btn-main" onclick="handleAuth()">ĐĂNG NHẬP CHƠI NGAY</button>
+        <div id="authMsg"></div>
     </div>
+
     <div id="gameSection" style="display: none;">
         <div class="stats">
             <span>ID: <strong id="displayUser" style="color: #26de81;">---</strong></span>
@@ -46,58 +56,118 @@
             <div class="column"><div class="cell" id="c3-r0">🍋</div><div class="cell" id="c3-r1">💎</div><div class="cell" id="c3-r2">🍇</div></div>
             <div class="column"><div class="cell" id="c4-r0">🍉</div><div class="cell" id="c4-r1">🔔</div><div class="cell" id="c4-r2">7️⃣</div></div>
         </div>
-        <button id="spinBtn" onclick="startSpin()">QUAY NGAY (200 điểm)</button>
+        <button id="spinBtn" class="btn-main" onclick="startSpin()">QUAY NGAY (200 điểm)</button>
         <div id="message">Chúc bạn chơi game giải trí vui vẻ!</div>
     </div>
+
     <div class="disclaimer">*Trò chơi giải trí thuần túy, điểm số chỉ dùng trong game và không có giá trị quy đổi.</div>
 </div>
 
-<script type="module">
-    const baseUrl = "https://gstatic.com" + "firebasejs/10.8.0/";
-    const { initializeApp } = await import(baseUrl + "firebase-app.js");
-    const { getDatabase, ref, set, get, onValue } = await import(baseUrl + "firebase-database.js");
-
-    const firebaseConfig = {
-        apiKey: "AIzaSyDXSclNfNt-gU89naMfCH5-Djrx15rWcJM",
-        authDomain: "https://firebaseapp.com",
-        databaseURL: "https://firebaseio.com",
-        projectId: "tyquy-657d4",
-        storageBucket: "tyquy-657d4.firebasestorage.app",
-        messagingSenderId: "527443818804",
-        appId: "1:527443818804:web:0329e3858717be2ba18d61",
-        measurementId: "G-3WH3W6RD7X"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+<script>
+    const DB_URL = ["https://tyquy-657d4-default-rtdb", "https://firebaseio.com"].join(".");
     const symbols = ['🍒', '🍋', '🍇', '🍉', '🔔', '💎', '7️⃣'];
-    let currentUser = "", points = 0, isSpinning = false;
+    let authMode = "login";
+    let currentUser = "", userPassword = "", points = 0, isSpinning = false;
     const betCost = 200;
 
-    window.loginUser = async function() {
+    function switchMode(mode) {
+        authMode = mode;
+        document.getElementById('authMsg').innerText = "";
+        if (mode === 'login') {
+            document.getElementById('tabLogin').classList.add('active');
+            document.getElementById('tabRegister').classList.remove('active');
+            document.getElementById('authSubmitBtn').innerText = "ĐĂNG NHẬP CHƠI NGAY";
+        } else {
+            document.getElementById('tabRegister').classList.add('active');
+            document.getElementById('tabLogin').classList.remove('active');
+            document.getElementById('authSubmitBtn').innerText = "TẠO TÀI KHOẢN (+1000 ĐIỂM)";
+        }
+    }
+
+    async function handleAuth() {
         const cleanUser = document.getElementById('usernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-        if (!cleanUser) return alert("Vui lòng nhập tên ID hợp lệ (chữ cái không dấu hoặc số)!");
-        currentUser = cleanUser;
-        const userRef = ref(db, 'players/' + currentUser);
-        const snapshot = await get(userRef);
-        if (!snapshot.exists()) await set(userRef, { points: 1000 });
-        onValue(userRef, (snap) => {
-            if (snap.exists()) {
-                points = snap.val().points;
-                document.getElementById('points').innerText = points;
+        const pass = document.getElementById('passwordInput').value.trim();
+        const msgEl = document.getElementById('authMsg');
+
+        if (!cleanUser || !pass) {
+            msgEl.innerText = "⚠️ Vui lòng nhập đầy đủ Tên tài khoản và Mật khẩu!";
+            return;
+        }
+
+        msgEl.innerText = "⏳ Đang kiểm tra dữ liệu...";
+        try {
+            const res = await fetch(DB_URL + "/" + cleanUser + ".json");
+            const data = await res.json();
+
+            if (authMode === 'register') {
+                if (data && data.password) {
+                    msgEl.innerText = "❌ Tên tài khoản này đã có người dùng, hãy chọn tên khác!";
+                    return;
+                }
+                currentUser = cleanUser;
+                userPassword = pass;
+                await savePoints(1000);
+                enterGame();
+            } else {
+                if (!data) {
+                    msgEl.innerText = "❌ Tài khoản chưa tồn tại! Hãy bấm sang tab ĐĂNG KÝ MỚI.";
+                    return;
+                }
+                if (data.password && data.password !== pass) {
+                    msgEl.innerText = "❌ Sai mật khẩu! Vui lòng nhập lại.";
+                    return;
+                }
+                currentUser = cleanUser;
+                userPassword = data.password || pass;
+                points = typeof data.points === 'number' ? data.points : 1000;
+                if (!data.password) await savePoints(points);
+                enterGame();
             }
-        });
+        } catch (err) {
+            msgEl.innerText = "❌ Lỗi kết nối mạng, vui lòng thử lại!";
+        }
+    }
+
+    function enterGame() {
+        document.getElementById('points').innerText = points;
         document.getElementById('displayUser').innerText = currentUser;
         document.getElementById('loginSection').style.display = 'none';
         document.getElementById('gameSection').style.display = 'block';
-    };
+        setInterval(syncPoints, 2500);
+    }
+
+    async function savePoints(newPts) {
+        points = newPts;
+        document.getElementById('points').innerText = points;
+        await fetch(DB_URL + "/" + currentUser + ".json", {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ points: points, password: userPassword })
+        });
+    }
+
+    async function syncPoints() {
+        if (!currentUser || isSpinning) return;
+        try {
+            const res = await fetch(DB_URL + "/" + currentUser + ".json");
+            const data = await res.json();
+            if (data && typeof data.points === 'number') {
+                points = data.points;
+                document.getElementById('points').innerText = points;
+            }
+        } catch (e) {}
+    }
 
     function getRandomSymbol() { return symbols[Math.floor(Math.random() * symbols.length)]; }
     function clearHighlights() {
-        for (let c = 0; c < 5; c++) for (let r = 0; r < 3; r++) document.getElementById(`c${c}-r${r}`).classList.remove('win');
+        for (let c = 0; c < 5; c++) {
+            for (let r = 0; r < 3; r++) {
+                document.getElementById(`c${c}-r${r}`).classList.remove('win');
+            }
+        }
     }
 
-    window.startSpin = async function() {
+    async function startSpin() {
         if (isSpinning) return;
         if (points < betCost) {
             document.getElementById('message').innerText = "⚠️ Bạn đã hết điểm! Liên hệ Admin để nhận thêm điểm giải trí.";
@@ -106,21 +176,29 @@
         }
         isSpinning = true;
         const newBalance = points - betCost;
-        await set(ref(db, 'players/' + currentUser), { points: newBalance });
+        await savePoints(newBalance);
         clearHighlights();
         document.getElementById('spinBtn').disabled = true;
         document.getElementById('message').innerText = "Đang quay các cột...";
         document.getElementById('message').style.color = "#45aaf2";
 
         const stopTicks = new Array(10, 14, 18, 22, 26);
-        let tick = 0;
-        let finalGrid = Array.from({ length: 5 }, () => Array(3).fill(''));
+                let tick = 0;
+        let finalGrid = [
+            ['', '', ''],
+            ['', '', ''],
+            ['', '', ''],
+            ['', '', ''],
+            ['', '', '']
+        ];
 
         const interval = setInterval(() => {
             tick++;
             for (let c = 0; c < 5; c++) {
                 if (tick < stopTicks[c]) {
-                    for (let r = 0; r < 3; r++) document.getElementById(`c${c}-r${r}`).innerText = getRandomSymbol();
+                    for (let r = 0; r < 3; r++) {
+                        document.getElementById(`c${c}-r${r}`).innerText = getRandomSymbol();
+                    }
                 } else if (tick === stopTicks[c]) {
                     for (let r = 0; r < 3; r++) {
                         const sym = getRandomSymbol();
@@ -129,25 +207,33 @@
                     }
                 }
             }
-            if (tick >= stopTicks[4]) { clearInterval(interval); checkWin(finalGrid, newBalance); }
+            if (tick >= 26) {
+                clearInterval(interval);
+                checkWin(finalGrid, newBalance);
+            }
         }, 70);
-    };
+    }
 
     async function checkWin(grid, currentBalance) {
         let totalWin = 0;
         for (let r = 0; r < 3; r++) {
             const firstSym = grid[0][r];
             let matchCount = 1;
-            for (let c = 1; c < 5; c++) { if (grid[c][r] === firstSym) matchCount++; else break; }
+            for (let c = 1; c < 5; c++) {
+                if (grid[c][r] === firstSym) matchCount++;
+                else break;
+            }
             if (matchCount >= 3) {
                 let mult = (firstSym === '7️⃣' || firstSym === '💎') ? 3 : 1;
                 let rowWin = matchCount === 3 ? 300 * mult : (matchCount === 4 ? 1000 * mult : 5000 * mult);
                 totalWin += rowWin;
-                for (let c = 0; c < matchCount; c++) document.getElementById(`c${c}-r${r}`).classList.add('win');
+                for (let c = 0; c < matchCount; c++) {
+                    document.getElementById(`c${c}-r${r}`).classList.add('win');
+                }
             }
         }
         if (totalWin > 0) {
-            await set(ref(db, 'players/' + currentUser), { points: currentBalance + totalWin });
+            await savePoints(currentBalance + totalWin);
             document.getElementById('message').innerText = `🎉 CHÚC MỪNG! Bạn thắng +${totalWin} điểm ảo!`;
             document.getElementById('message').style.color = "#fed330";
         } else {
