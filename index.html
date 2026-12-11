@@ -29,10 +29,8 @@
         }
         h1 {
             background: linear-gradient(180deg, #fff200, #f7b731);
-            -webkit-background-clip: text;
-             -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
+            -webkit-background-clip: text;background-clip: text;
+
             -webkit-text-fill-color: transparent;
             filter: drop-shadow(0 3px 4px rgba(0,0,0,0.7));
             margin: 5px 0 15px 0;
@@ -166,49 +164,30 @@
 <script>
     const DB_URL = ["https://tyquy-657d4-default-rtdb", "firebaseio.com/players"].join(".");
     const symbols = ['🐵', '🥁', '🎪', '🤹', '🎩', '🃏', '👑'];
-    const payouts = { '🐵': 300, '🥁': 400, '🎪': 500, '🤹': 600, '🎩': 800, '🃏': 1000, '👑': 2500 };
-
     let authMode = "login";
     let currentUser = "", userPassword = "", points = 0, isSpinning = false;
+    const betCost = 200;
 
     function switchMode(mode) {
         authMode = mode;
-        if (mode === 'register') {
-            document.getElementById('tabRegister').classList.add('active');
-            document.getElementById('tabLogin').classList.remove('active');
-            document.getElementById('authSubmitBtn').innerText = "TẠO TÀI KHOẢN (+1000 ĐIỂM)";
-        } else {
+        document.getElementById('authMsg').innerText = "";
+        if (mode === 'login') {
             document.getElementById('tabLogin').classList.add('active');
             document.getElementById('tabRegister').classList.remove('active');
             document.getElementById('authSubmitBtn').innerText = "ĐĂNG NHẬP CHƠI NGAY";
+        } else {
+            document.getElementById('tabRegister').classList.add('active');
+            document.getElementById('tabLogin').classList.remove('active');
+            document.getElementById('authSubmitBtn').innerText = "TẠO TÀI KHOẢN (+1000 ĐIỂM)";
         }
-        document.getElementById('authMsg').innerText = "";
-    }
-
-    async function savePoints(newPoints) {
-        points = newPoints;
-        document.getElementById('points').innerText = points.toLocaleString('vi-VN');
-        await fetch(DB_URL + "/" + currentUser + ".json", {
-            method: 'PUT',
-            body: JSON.stringify({
-                password: userPassword,
-                points: points
-            })
-        });
-    }
-
-    function enterGame() {
-        document.getElementById('loginSection').style.display = 'none';
-        document.getElementById('gameSection').style.display = 'block';
-        document.getElementById('displayUser').innerText = currentUser;
-        document.getElementById('points').innerText = points.toLocaleString('vi-VN');
     }
 
     async function handleAuth() {
         const cleanUser = document.getElementById('usernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
         const pass = document.getElementById('passwordInput').value.trim();
         const msgEl = document.getElementById('authMsg');
-                if (!cleanUser || !pass) {
+
+        if (!cleanUser || !pass) {
             msgEl.innerText = "⚠️ Vui lòng nhập đầy đủ Tên tài khoản và Mật khẩu!";
             return;
         }
@@ -228,70 +207,112 @@
                 await savePoints(1000);
                 enterGame();
             } else {
-                if (!data || data.password !== pass) {
-                    msgEl.innerText = "❌ Sai tên tài khoản hoặc mật khẩu!";
+                if (!data) {   msgEl.innerText = "❌ Tài khoản chưa tồn tại! Hãy bấm sang tab ĐĂNG KÝ MỚI.";
+                    return;
+                }
+                if (data.password && data.password !== pass) {
+                    msgEl.innerText = "❌ Sai mật khẩu! Vui lòng nhập lại.";
                     return;
                 }
                 currentUser = cleanUser;
-                userPassword = pass;
-                points = data.points || 0;
+                userPassword = data.password || pass;
+                points = typeof data.points === 'number' ? data.points : 1000;
+                if (!data.password) await savePoints(points);
                 enterGame();
             }
-        } catch (error) {
-            msgEl.innerText = "❌ Lỗi kết nối máy chủ!";
+        } catch (err) {
+            msgEl.innerText = "❌ Lỗi kết nối mạng, vui lòng thử lại!";
+        }
+    }
+
+    function enterGame() {
+        document.getElementById('points').innerText = points;
+        document.getElementById('displayUser').innerText = currentUser;
+        document.getElementById('loginSection').style.display = 'none';
+        document.getElementById('gameSection').style.display = 'block';
+        setInterval(syncPoints, 2500);
+    }
+
+    async function savePoints(newPts) {
+        points = newPts;
+        document.getElementById('points').innerText = points;
+        await fetch(DB_URL + "/" + currentUser + ".json", {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ points: points, password: userPassword })
+        });
+    }
+
+    async function syncPoints() {
+        if (!currentUser || isSpinning) return;
+        try {
+            const res = await fetch(DB_URL + "/" + currentUser + ".json");
+            const data = await res.json();
+            if (data && typeof data.points === 'number') {
+                points = data.points;
+                document.getElementById('points').innerText = points;
+            }
+        } catch (e) {}
+    }
+
+    function getRandomSymbol() { return symbols[Math.floor(Math.random() * symbols.length)]; }
+    function clearHighlights() {
+        for (let c = 0; c < 5; c++) {
+            for (let r = 0; r < 3; r++) {
+                const cell = document.getElementById(`c${c}-r${r}`);
+                cell.classList.remove('win', 'stopped', 'spinning');
+            }
         }
     }
 
     async function startSpin() {
         if (isSpinning) return;
-        const bet = 200;
-        const msgEl = document.getElementById('message');
-
-        if (points < bet) {
-            msgEl.style.color = "#ff6b81";
-            msgEl.innerText = "⚠️ Không đủ điểm ảo (cần ít nhất 200 điểm)!";
+        if (points < betCost) {
+            document.getElementById('message').innerText = "⚠️ Bạn đã hết điểm! Liên hệ Admin để nhận thêm điểm giải trí.";
+            document.getElementById('message').style.color = "#fc5c65";
             return;
         }
-
         isSpinning = true;
+        const newBalance = points - betCost;
+        await savePoints(newBalance);
+        clearHighlights();
         document.getElementById('spinBtn').disabled = true;
-        msgEl.style.color = "#45aaf2";
-        msgEl.innerText = "🎰 Đang quay...";
+        document.getElementById('message').innerText = "Đang quay các trục 3D...";
+        document.getElementById('message').style.color = "#45aaf2";
 
-        await savePoints(points - bet);
+        const stopTicks = new Array(10, 14, 18, 22, 26);
+        let tick = 0;
+        let finalGrid = [['','',''],['','',''],['','',''],['','',''],['','','']];
 
-        document.querySelectorAll('.cell').forEach(cell => cell.classList.remove('win', 'stopped'));
-
-        const resultGrid = Array.from({ length: 5 }, () =>
-            Array.from({ length: 3 }, () => symbols[Math.floor(Math.random() * symbols.length)])
-        );
-
-        for (let c = 0; c < 5; c++) {
-            const interval = setInterval(() => {
-                for (let r = 0; r < 3; r++) {
-                    const cell = document.getElementById(`c${c}-r${r}`);
-                    cell.classList.add('spinning');
-                    cell.innerText = symbols[Math.floor(Math.random() * symbols.length)];
+        const interval = setInterval(() => {
+            tick++;
+            for (let c = 0; c < 5; c++) {
+                if (tick < stopTicks[c]) {
+                    for (let r = 0; r < 3; r++) {
+                        const cell = document.getElementById(`c${c}-r${r}`);
+                        cell.classList.add('spinning');
+                        cell.innerText = getRandomSymbol();
+                    }
+                } else if (tick === stopTicks[c]) {
+                    for (let r = 0; r < 3; r++) {
+                        const sym = getRandomSymbol();
+                        finalGrid[c][r] = sym;
+                        const cell = document.getElementById(`c${c}-r${r}`);
+                        cell.classList.remove('spinning');
+                        cell.classList.add('stopped');
+                        cell.innerText = sym;
+                    }
                 }
-            }, 70);
-
-            setTimeout(() => {
+            }
+            if (tick >= 26) {
                 clearInterval(interval);
-                for (let r = 0; r < 3; r++) {
-                    const cell = document.getElementById(`c${c}-r${r}`);
-                    cell.classList.remove('spinning');
-                    cell.classList.add('stopped');
-                    cell.innerText = resultGrid[c][r];
-                }
-                if (c === 4) checkWin(resultGrid);
-            }, 600 + c * 300);
-        }
+                checkWin(finalGrid, newBalance);
+            }
+        }, 70);
     }
 
-    async function checkWin(grid) {
+    async function checkWin(grid, currentBalance) {
         let totalWin = 0;
-        const msgEl = document.getElementById('message');
-
         for (let r = 0; r < 3; r++) {
             const firstSym = grid[0][r];
             let matchCount = 1;
@@ -299,25 +320,23 @@
                 if (grid[c][r] === firstSym) matchCount++;
                 else break;
             }
-
             if (matchCount >= 3) {
-                const multiplier = matchCount === 3 ? 1 : (matchCount === 4 ? 2.5 : 6);
-                totalWin += Math.round(payouts[firstSym] * multiplier);
+                let mult = (firstSym === '👑' || firstSym === '🃏') ? 3 : 1;
+                let rowWin = matchCount === 3 ? 300 * mult : (matchCount === 4 ? 1000 * mult : 5000 * mult);
+                totalWin += rowWin;
                 for (let c = 0; c < matchCount; c++) {
                     document.getElementById(`c${c}-r${r}`).classList.add('win');
                 }
             }
         }
-
         if (totalWin > 0) {
-            await savePoints(points + totalWin);
-            msgEl.style.color = "#fed330";
-            msgEl.innerText = `🎉 CHÚC MỪNG! Bạn thắng +${totalWin.toLocaleString('vi-VN')} điểm!`;
+            await savePoints(currentBalance + totalWin);
+            document.getElementById('message').innerText = `🎉 CHÚC MỪNG! Bạn thắng +${totalWin} điểm ảo!`;
+            document.getElementById('message').style.color = "#fed330";
         } else {
-            msgEl.style.color = "#a5b1c2";
-            msgEl.innerText = "Chúc bạn may mắn lần sau!";
+            document.getElementById('message').innerText = "Chưa trúng hàng nào, thử lại nhé!";
+            document.getElementById('message').style.color = "#a5b1c2";
         }
-
         isSpinning = false;
         document.getElementById('spinBtn').disabled = false;
     }
