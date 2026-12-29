@@ -117,6 +117,34 @@
   #rotateHint.show { display: block; }
   @keyframes fadeOut { to { opacity: 0; } }
 
+  #lobby {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: calc(14px + var(--safe-t)) calc(14px + var(--safe-r)) calc(18px + var(--safe-b)) calc(14px + var(--safe-l));
+    background: url('images/lobby.jpg') center / cover no-repeat, linear-gradient(180deg, #1fb5c9, #0a5c8a 55%, #03203f);
+    touch-action: none; transition: opacity 0.45s ease, visibility 0.45s ease;
+  }
+  #lobby.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+  #lobby::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,20,50,0.35), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 60%, rgba(0,15,40,0.55)); pointer-events: none; }
+  #lobby > * { position: relative; }
+  #lobbyTop { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; font-size: var(--fs); }
+  #lobbyTitle {
+    font-size: clamp(30px, 8vmin, 72px); font-weight: 900; letter-spacing: 0.04em; line-height: 1; text-align: center;
+    background: linear-gradient(180deg, #fffbe0, #ffd84a 45%, #ff9f1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: 1px rgba(90, 45, 0, 0.6); filter: drop-shadow(0 3px 0 #7a3e00) drop-shadow(0 6px 12px rgba(0,0,0,0.5));
+  }
+  #lobbySub { margin-top: 0.3em; text-align: center; font-weight: 700; color: #dff6ff; text-shadow: 0 2px 4px rgba(0,0,0,0.7); font-size: clamp(12px, 2.4vmin, 18px); }
+  #lobbyHead { margin-top: -0.4em; padding: 0.35em 1.4em 0.45em; border-radius: 18px; background: radial-gradient(ellipse at center, rgba(0,25,60,0.55), rgba(0,25,60,0) 72%); }
+  #lobbyBottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: var(--fs); }
+  #lobbyBal { padding: 0.45em 1.1em; border-radius: 999px; font-weight: 800; color: #ffd84a; border-color: rgba(255, 215, 90, 0.6); }
+  #playBtn {
+    font-size: clamp(18px, 4.2vmin, 30px); padding: 0.6em 2.2em; letter-spacing: 0.05em; color: #5a2d00; border: 3px solid #fff3b0;
+    background: linear-gradient(180deg, #fff3b0, #ffd23f 45%, #f59f00); box-shadow: 0 5px 0 #a86a00, 0 10px 24px rgba(0,0,0,0.5), 0 0 30px rgba(255, 210, 60, 0.6);
+    animation: playPulse 1.4s ease-in-out infinite;
+  }
+  #playBtn:disabled { filter: grayscale(0.6) brightness(0.85); animation: none; cursor: wait; }
+  @keyframes playPulse { 50% { transform: scale(1.06); } }
+  #loadInfo { font-size: 0.85em; color: #bfe9ff; text-shadow: 0 1px 3px #000; min-height: 1.2em; }
+
   @media (orientation: portrait) {
     #bgBar { top: calc(52px + var(--safe-t)); }
     #toast { top: calc(96px + var(--safe-t)); }
@@ -130,6 +158,21 @@
 </head>
 <body>
 <canvas id="game" aria-label="Màn chơi Bắn Cá 3D"></canvas>
+
+<div id="lobby">
+  <div id="lobbyTop">
+    <a class="btn glass" href="index.html">← Trang Chủ</a>
+  </div>
+  <div id="lobbyHead">
+    <div id="lobbyTitle">BẮN CÁ 3D</div>
+    <div id="lobbySub">Hỏa Long · Bạch Tuộc · Cá Mập Giáp Vàng — thưởng tới x100</div>
+  </div>
+  <div id="lobbyBottom">
+    <div id="lobbyBal" class="glass">💰 <span id="lobbyBalance">100.000</span> Xu</div>
+    <button id="playBtn" class="btn" type="button">▶ VÀO CHƠI</button>
+    <div id="loadInfo"></div>
+  </div>
+</div>
 
 <div id="ui">
   <a id="homeBtn" class="btn glass" href="index.html">← Trang Chủ</a>
@@ -183,18 +226,35 @@
   ];
   const LS = { bal: 'banca3d_balance', bet: 'banca3d_bet', bg: 'banca3d_bg', mute: 'banca3d_muted' };
 
-  // 9 loài: hp tính theo "phát bắn cấp 1", mult = hệ số thưởng
+  // hp tính theo "phát bắn cấp 1", mult = hệ số thưởng.
+  // img: ảnh trong images/fish/ (lỗi tải thì vẽ cá canvas); face: hướng đầu trong ảnh; phr: tỉ lệ cao/dài khi vẽ canvas.
   const FISH = [
     { id: 'clown', name: 'Cá Hề', len: 44, hr: 0.55, hp: 2, mult: 2, speed: 1.5, c1: '#ff8c1a', c2: '#b83a06', belly: '#ffd7a3', fin: '#ff6a00', school: [3, 5], weight: 22 },
     { id: 'neon', name: 'Cá Neon', len: 38, hr: 0.42, hp: 2.5, mult: 3, speed: 1.9, c1: '#38d9ff', c2: '#1452b0', belly: '#e0faff', fin: '#ff4d6d', school: [4, 7], weight: 20 },
-    { id: 'butterfly', name: 'Cá Bướm', len: 52, hr: 0.85, hp: 4, mult: 5, speed: 1.3, c1: '#ffe14d', c2: '#d99a00', belly: '#fff7c9', fin: '#ffb703', school: [2, 4], weight: 16 },
+    { id: 'angel', name: 'Cá Thiên Thần', len: 58, hr: 1.03, phr: 0.85, img: 'ca-thien-than.png', face: 'left', hp: 4, mult: 5, speed: 1.3, c1: '#ffe14d', c2: '#d99a00', belly: '#fff7c9', fin: '#ffb703', school: [2, 4], weight: 16 },
     { id: 'puffer', name: 'Cá Nóc', len: 56, hr: 0.9, hp: 6.5, mult: 8, speed: 1.0, c1: '#e3cd85', c2: '#7a6a33', belly: '#fffbe8', fin: '#c4a54f', school: [1, 2], weight: 12 },
+    { id: 'turtle', name: 'Rùa Biển', len: 78, hr: 1.17, phr: 0.7, img: 'rua-bien.png', face: 'up', hp: 10, mult: 12, speed: 0.9, c1: '#7ed957', c2: '#1f7a3a', belly: '#e8ffd0', fin: '#3fb950', school: [1, 2], weight: 9 },
     { id: 'mackerel', name: 'Cá Thu Tím', len: 74, hr: 0.32, hp: 9, mult: 10, speed: 2.1, c1: '#b39dff', c2: '#4c1d95', belly: '#f1edff', fin: '#7c3aed', school: [2, 3], weight: 10 },
     { id: 'sword', name: 'Cá Kiếm', len: 110, hr: 0.26, hp: 16, mult: 18, speed: 1.8, c1: '#4fa3ff', c2: '#0b3a75', belly: '#e3efff', fin: '#1e40af', school: [1, 1], weight: 7 },
-    { id: 'shark', name: 'Cá Mập', len: 150, hr: 0.3, hp: 27, mult: 30, speed: 1.3, c1: '#93a9bb', c2: '#34495a', belly: '#f2f6f9', fin: '#4a5d6e', school: [1, 1], weight: 5 },
-    { id: 'dragon', name: 'Cá Rồng Đỏ', len: 140, hr: 0.36, hp: 45, mult: 50, speed: 1.0, c1: '#ff4040', c2: '#7a0000', belly: '#ffd27a', fin: '#ffb020', school: [1, 1], weight: 3, glow: 'rgba(255,80,40,0.55)' },
-    { id: 'golden', name: 'Cá Vàng Hoàng Kim', len: 170, hr: 0.5, hp: 90, mult: 100, speed: 0.8, c1: '#ffe680', c2: '#b8860b', belly: '#fffbe0', fin: '#ffc400', school: [1, 1], weight: 1.2, glow: 'rgba(255,215,0,0.8)' },
+    { id: 'shark', name: 'Cá Mập Giáp Vàng', len: 175, hr: 0.56, phr: 0.3, img: 'ca-map-giap-vang.png', face: 'left', hp: 27, mult: 30, speed: 1.3, c1: '#e9c46a', c2: '#7a5a10', belly: '#fff4d0', fin: '#c9a227', school: [1, 1], weight: 5 },
+    { id: 'octopus', name: 'Bạch Tuộc Khổng Lồ', len: 165, hr: 0.59, phr: 0.6, img: 'bach-tuoc.png', face: 'front', hp: 36, mult: 40, speed: 0.85, c1: '#9b7bff', c2: '#3b1d8f', belly: '#ffc29b', fin: '#ff9f6b', school: [1, 1], weight: 4, glow: 'rgba(140,220,255,0.5)' },
+    { id: 'dragon', name: 'Rồng Ngọc', len: 150, hr: 1.09, phr: 0.36, img: 'rong-ngoc.png', face: 'left', hp: 45, mult: 50, speed: 1.0, c1: '#ffd84a', c2: '#8a5a00', belly: '#fff3c0', fin: '#ffb020', school: [1, 1], weight: 3, glow: 'rgba(120,230,255,0.55)' },
+    { id: 'golden', name: 'Hỏa Long Hoàng Kim', len: 190, hr: 1.0, phr: 0.5, img: 'hoa-long.png', face: 'front', hp: 90, mult: 100, speed: 0.8, c1: '#ff4040', c2: '#7a0000', belly: '#ffd27a', fin: '#ffc400', school: [1, 1], weight: 1.2, glow: 'rgba(255,140,30,0.75)' },
   ];
+
+  let spritesDone = 0;
+  const spriteTotal = FISH.filter((t) => t.img).length;
+  function loadSprites(onProgress) {
+    FISH.forEach((t) => {
+      if (!t.img) return;
+      const img = new Image();
+      const done = (ok) => { if (ok) t.sprite = img; spritesDone++; onProgress(); };
+      img.onload = () => done(img.naturalWidth > 0);
+      img.onerror = () => done(false);
+      img.src = `images/fish/${t.img}`;
+    });
+  }
+  const hasSprite = (t) => !!(t.sprite && t.sprite.naturalWidth);
 
   // ---------- Storage ----------
   const store = {
@@ -212,7 +272,7 @@
   let betIdx = clamp(parseInt(store.get(LS.bet, 0), 10) || 0, 0, BET_LEVELS.length - 1);
   let bgIdx = clamp(parseInt(store.get(LS.bg, 0), 10) || 0, 0, BACKGROUNDS.length - 1);
   let muted = store.get(LS.mute, '0') === '1';
-  let autoFire = false, pointerDown = false;
+  let autoFire = false, pointerDown = false, started = false;
 
   const gun = { x: 0, y: 0, R: 40, angle: -Math.PI / 2, target: -Math.PI / 2, recoil: 0 };
   const ANG_MIN = -Math.PI + 0.12, ANG_MAX = -0.12;
@@ -369,6 +429,7 @@
     if (!muted) { unlockAudio(); sfx.click(); }
   });
   window.addEventListener('keydown', (e) => {
+    if (!started) { if (e.key === 'Enter' || e.key === ' ') startGame(); return; }
     if (e.key === 'a' || e.key === 'A') setAuto(!autoFire);
     else if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') changeBet(1);
     else if (e.key === '-' || e.key === '_' || e.key === 'ArrowDown') changeBet(-1);
@@ -544,12 +605,12 @@
     return FISH[0];
   }
   function maxFish() { return Math.round(clamp(W * H / 26000, 12, 34)); }
-  function spawnGroup(onScreen) {
-    const t = pickType();
+  function spawnGroup(onScreen, forced) {
+    const t = forced || pickType();
     const n = randInt(t.school[0], t.school[1]);
     const fromLeft = Math.random() < 0.5;
     const dir = fromLeft ? 1 : -1;
-    const L = t.len * S, hh = L * t.hr;
+    const L = t.len * S, hh = L * (hasSprite(t) ? t.hr : (t.phr || t.hr));
     const top = H * 0.12 + hh, bot = Math.max(top + 1, H * 0.72 - hh);
     const baseY = rand(top, bot);
     const amp = rand(12, 42) * S * (t.len < 80 ? 1 : 0.6);
@@ -630,7 +691,7 @@
     if (t.id === 'shark') {
       c.moveTo(L * 0.12, -hh * 0.4); c.lineTo(-L * 0.06, -hh * 1.2); c.quadraticCurveTo(-L * 0.06, -hh * 0.7, -L * 0.15, -hh * 0.38);
     } else {
-      const fh = hh * (long ? 1.25 : (t.id === 'butterfly' ? 0.75 : 0.85)) + Math.sin(wag * 0.7) * hh * 0.06;
+      const fh = hh * (long ? 1.25 : (t.id === 'angel' ? 0.75 : 0.85)) + Math.sin(wag * 0.7) * hh * 0.06;
       c.moveTo(L * 0.2, -hh * 0.38); c.quadraticCurveTo(-L * 0.02, -fh, -L * 0.32, -hh * 0.25);
     }
     c.closePath(); c.fillStyle = finGrad(L * 0.2, -L * 0.3); c.fill();
@@ -689,6 +750,46 @@
     c.beginPath(); c.arc(ex + er * 0.2, ey, er * 0.6, 0, TAU); c.fillStyle = '#0b0f1a'; c.fill();
     c.beginPath(); c.arc(ex + er * 0.35, ey - er * 0.3, er * 0.22, 0, TAU); c.fillStyle = '#fff'; c.fill();
   }
+  // Vẽ thân cá trong hệ toạ độ "đầu hướng +x"; dùng ảnh nếu đã tải, ngược lại vẽ canvas.
+  function drawBody(c, t, L, hh, wag, flash) {
+    if (!hasSprite(t)) { renderFish(c, t, L, hh, wag, flash); return; }
+    const img = t.sprite;
+    hh = L * t.hr;
+    if (t.glow) {
+      const r = Math.max(L, hh) * 0.62;
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, t.glow); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+    }
+    c.save();
+    const sw = Math.sin(wag);
+    if (t.face === 'up') {
+      c.rotate(Math.PI / 2 + sw * 0.05);
+      c.scale(1 + sw * 0.04, 1);
+      c.drawImage(img, -hh / 2, -L / 2, hh, L);
+    } else {
+      if (t.face === 'left') { c.scale(-1, 1); c.rotate(sw * 0.04); }
+      c.scale(1 - Math.abs(sw) * 0.03, 1 + sw * 0.025);
+      c.drawImage(img, -L / 2, -hh / 2, L, hh);
+    }
+    if (flash > 0) {
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.6 * flash;
+      if (t.face === 'up') c.drawImage(img, -hh / 2, -L / 2, hh, L);
+      else c.drawImage(img, -L / 2, -hh / 2, L, hh);
+    }
+    c.restore();
+  }
+  // Ảnh nhìn chính diện (rồng, bạch tuộc) không xoay theo quỹ đạo, chỉ lật theo hướng bơi.
+  function orientFish(c, t, angle, dir, wag) {
+    if (hasSprite(t) && t.face === 'front') {
+      c.rotate(Math.sin(wag * 0.4) * 0.06);
+      if (dir < 0) c.scale(-1, 1);
+      return;
+    }
+    c.rotate(angle);
+    if (Math.cos(angle) < 0) c.scale(1, -1);
+  }
   function drawPattern(c, t, L, hh) {
     if (t.id === 'clown') {
       [L * 0.22, -L * 0.04, -L * 0.3].forEach((x) => {
@@ -698,7 +799,7 @@
     } else if (t.id === 'neon') {
       c.fillStyle = '#ff4d6d'; c.fillRect(-L, hh * 0.05, L * 0.8, hh * 0.35);
       c.fillStyle = 'rgba(160,255,255,0.9)'; c.fillRect(-L, -hh * 0.08, L * 2, hh * 0.12);
-    } else if (t.id === 'butterfly') {
+    } else if (t.id === 'angel') {
       c.fillStyle = '#1b1b1b'; c.fillRect(L * 0.25, -hh, L * 0.09, hh * 2);
       c.beginPath(); c.arc(-L * 0.22, -hh * 0.18, hh * 0.13, 0, TAU); c.fill();
       c.strokeStyle = 'rgba(200,120,0,0.5)'; c.lineWidth = 1.5;
@@ -728,9 +829,8 @@
 
     ctx.save();
     ctx.translate(f.x, f.y);
-    ctx.rotate(f.angle);
-    if (Math.cos(f.angle) < 0) ctx.scale(1, -1);
-    renderFish(ctx, f.t, f.L, f.hh, f.wag, f.flash);
+    orientFish(ctx, f.t, f.angle, f.dir, f.wag);
+    drawBody(ctx, f.t, f.L, f.hh, f.wag, f.flash);
     ctx.restore();
 
     if (f.maxHp >= 9 && f.hp < f.maxHp) {
@@ -785,7 +885,8 @@
   }
   function hitTest(f, b) {
     const dx = b.x - f.x, dy = b.y - f.y;
-    const c = Math.cos(-f.angle), s = Math.sin(-f.angle);
+    const ang = hasSprite(f.t) && f.t.face === 'front' ? 0 : f.angle;
+    const c = Math.cos(-ang), s = Math.sin(-ang);
     const lx = dx * c - dy * s, ly = dx * s + dy * c;
     const a = f.L * 0.47 + b.r, bb = f.hh * 0.5 + b.r;
     return (lx * lx) / (a * a) + (ly * ly) / (bb * bb) <= 1;
@@ -998,10 +1099,11 @@
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - p);
     ctx.translate(d.x, d.y);
-    ctx.rotate(d.angle + p * Math.PI * 2);
+    ctx.rotate(p * Math.PI * 2);
     const s = 1 + Math.sin(p * Math.PI) * 0.25 - p * 0.4;
-    ctx.scale(s, s * (Math.cos(d.angle) < 0 ? -1 : 1));
-    renderFish(ctx, d.t, d.L, d.hh, d.wag + d.dt * 0.8, 0.8);
+    ctx.scale(s, s);
+    orientFish(ctx, d.t, d.angle, d.dir, d.wag);
+    drawBody(ctx, d.t, d.L, d.hh, d.wag + d.dt * 0.8, 0.8);
     ctx.restore();
   }
   function drawTexts() {
@@ -1067,7 +1169,7 @@
     if (dt > 3) dt = 3;
     time += dt;
 
-    if ((autoFire || pointerDown) && now - lastShot >= FIRE_INTERVAL) fire();
+    if (started && (autoFire || pointerDown) && now - lastShot >= FIRE_INTERVAL) fire();
     updateFish(dt);
     updateBullets(dt);
     updateEffects(dt);
@@ -1095,6 +1197,26 @@
     requestAnimationFrame(loop);
   }
 
+  // ---------- Lobby ----------
+  const lobby = $('lobby'), playBtn = $('playBtn'), loadInfo = $('loadInfo');
+  function startGame() {
+    if (started) return;
+    started = true;
+    unlockAudio(); sfx.click();
+    lobby.classList.add('hide');
+    pointerDown = false;
+    requestAnimationFrame(updateCoinTarget);
+    toast('Chúc bạn săn được Hỏa Long x100!');
+  }
+  playBtn.addEventListener('click', startGame);
+  $('lobbyBalance').textContent = fmt(balance);
+  window.addEventListener('storage', (e) => { if (e.key === LS.bal && e.newValue !== null) $('lobbyBalance').textContent = fmt(parseInt(e.newValue, 10) || 0); });
+  const onSprite = () => {
+    loadInfo.textContent = spritesDone < spriteTotal ? `Đang tải sinh vật biển… ${spritesDone}/${spriteTotal}` : '';
+  };
+  onSprite();
+  loadSprites(onSprite);
+
   // ---------- Init ----------
   buildBgBar();
   updateBetUI();
@@ -1111,6 +1233,7 @@
     get bet() { return BET_LEVELS[betIdx]; },
     get fishCount() { return fishes.length; },
     reset() { setBalance(START_BALANCE); },
+    spawn(id) { const t = FISH.find((x) => x.id === id); if (t) spawnGroup(true, t); },
   };
 })();
 </script>
