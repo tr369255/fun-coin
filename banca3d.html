@@ -385,7 +385,12 @@
   }
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const oldW = W, oldH = H;
     W = window.innerWidth; H = window.innerHeight;
+    if (oldW && oldH) {
+      const kx = W / oldW, ky = H / oldH;
+      for (const f of fishes) { f.x *= kx; f.baseY *= ky; f.y *= ky; }
+    }
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -790,19 +795,24 @@
       const b = bullets[i];
       b.trail.push({ x: b.x, y: b.y });
       if (b.trail.length > 7) b.trail.shift();
-      b.x += b.vx * dt; b.y += b.vy * dt;
-      let bounced = false;
-      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); bounced = true; }
-      else if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); bounced = true; }
-      if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); bounced = true; }
-      if (bounced && ++b.bounces > 3) { bullets.splice(i, 1); continue; }
-      if (b.y > H + 30) { bullets.splice(i, 1); continue; }
-      for (let j = fishes.length - 1; j >= 0; j--) {
-        const f = fishes[j];
-        if (!hitTest(f, b)) continue;
-        bullets.splice(i, 1);
-        onHit(f, j, b);
-        break;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / b.r));
+      for (let st = 0; st < steps; st++) {
+        b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+        let bounced = false;
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); bounced = true; }
+        else if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); bounced = true; }
+        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); bounced = true; }
+        if ((bounced && ++b.bounces > 3) || b.y > H + 30) { bullets.splice(i, 1); break; }
+        let hit = false;
+        for (let j = fishes.length - 1; j >= 0; j--) {
+          const f = fishes[j];
+          if (!hitTest(f, b)) continue;
+          bullets.splice(i, 1);
+          onHit(f, j, b);
+          hit = true;
+          break;
+        }
+        if (hit) break;
       }
     }
   }
@@ -1031,12 +1041,17 @@
     const p = pointFrom(e); aimAt(p.x, p.y, true); tryFire();
   }, { passive: false });
   canvas.addEventListener('touchmove', (e) => { e.preventDefault(); const p = pointFrom(e); aimAt(p.x, p.y, false); }, { passive: false });
-  const endTouch = (e) => { e.preventDefault(); if (!e.touches || e.touches.length === 0) pointerDown = false; };
+  const endTouch = (e) => { e.preventDefault(); if (!e.targetTouches || e.targetTouches.length === 0) pointerDown = false; };
   canvas.addEventListener('touchend', endTouch, { passive: false });
   canvas.addEventListener('touchcancel', endTouch, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   window.addEventListener('blur', () => { pointerDown = false; });
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LS.bal || e.newValue === null) return;
+    const v = parseInt(e.newValue, 10);
+    if (Number.isFinite(v) && v >= 0) { balance = v; ui.balance.textContent = fmt(balance); }
+  });
 
   let resizeRaf = 0;
   const onResize = () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(resize); };
