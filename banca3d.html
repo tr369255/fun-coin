@@ -242,6 +242,25 @@
     { id: 'golden', name: 'Hỏa Long Hoàng Kim', len: 190, hr: 1.0, phr: 0.5, img: 'hoa-long.png', face: 'front', hp: 90, mult: 100, speed: 0.8, c1: '#ff4040', c2: '#7a0000', belly: '#ffd27a', fin: '#ffc400', school: [1, 1], weight: 1.2, glow: 'rgba(255,140,30,0.75)' },
   ];
 
+  // Ảnh nòng súng theo cấp đạn (null = pháo vẽ canvas). Toạ độ pivot (p) và miệng nòng (m) tính theo px của ảnh.
+  const GUNS = [
+    null,
+    { img: 'sung-xanh.png', p: [165, 130], m: [395, 62] },
+    { img: 'sung-ruby.png', p: [190, 190], m: [370, 70] },
+    { img: 'sung-phuong-hoang.png', p: [200, 180], m: [390, 30] },
+    { img: 'sung-rong.png', p: [180, 215], m: [390, 210] },
+  ];
+  GUNS.forEach((g) => {
+    if (!g) return;
+    g.ang = Math.atan2(g.m[1] - g.p[1], g.m[0] - g.p[0]);
+    g.dist = Math.hypot(g.m[0] - g.p[0], g.m[1] - g.p[1]);
+    const img = new Image();
+    img.onload = () => { if (img.naturalWidth) g.sprite = img; };
+    img.src = `images/gun/${g.img}`;
+  });
+  const gunSprite = () => { const g = GUNS[betIdx]; return g && g.sprite ? g : null; };
+  const gunScale = (g) => gun.R * 2.7 / g.sprite.naturalWidth;
+
   let spritesDone = 0;
   const spriteTotal = FISH.filter((t) => t.img).length;
   function loadSprites(onProgress) {
@@ -855,7 +874,10 @@
   }
 
   // ---------- Gun & bullets ----------
-  function barrelLen() { return gun.R * (1.15 + betIdx * 0.08); }
+  function barrelLen() {
+    const g = gunSprite();
+    return g ? g.dist * gunScale(g) : gun.R * (1.15 + betIdx * 0.08);
+  }
   function aimAt(px, py, snap) {
     let a = Math.atan2(py - gun.y, px - gun.x);
     if (a > 0) a = px < gun.x ? ANG_MIN : ANG_MAX;
@@ -1062,6 +1084,8 @@
     ctx.fillStyle = pg; rr(ctx, x - R * 1.3, y + R * 0.15, R * 2.6, R * 0.65, R * 0.22); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke();
 
+    const gs = gunSprite();
+    if (gs) { drawGunSprite(gs, col); return; }
     // barrel
     ctx.save();
     ctx.translate(x, y); ctx.rotate(gun.angle + Math.PI / 2);
@@ -1098,6 +1122,25 @@
     hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.35, col); hg.addColorStop(1, '#0b1a2a');
     ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, R * 0.38, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  function drawGunSprite(g, col) {
+    const k = gunScale(g), img = g.sprite;
+    ctx.save();
+    ctx.translate(gun.x, gun.y);
+    ctx.rotate(gun.angle);
+    ctx.translate(-gun.recoil * gun.R * 0.18, 0);
+    if (gun.recoil > 0.3) {
+      const fx = g.dist * k, fr = gun.R * (0.7 + betIdx * 0.12);
+      const fg = ctx.createRadialGradient(fx, 0, 0, fx, 0, fr);
+      fg.addColorStop(0, `rgba(255,255,255,${gun.recoil})`); fg.addColorStop(0.4, col); fg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fx, 0, fr, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    if (Math.cos(gun.angle) < 0) ctx.scale(1, -1);
+    ctx.rotate(-g.ang);
+    ctx.drawImage(img, -g.p[0] * k, -g.p[1] * k, img.naturalWidth * k, img.naturalHeight * k);
+    ctx.restore();
   }
   function drawDying(d) {
     const p = d.dt / 36;
