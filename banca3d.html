@@ -248,7 +248,13 @@
     FISH.forEach((t) => {
       if (!t.img) return;
       const img = new Image();
-      const done = (ok) => { if (ok) t.sprite = img; spritesDone++; onProgress(); };
+      const done = (ok) => {
+        if (ok) {
+          t.sprite = img;
+          for (const f of fishes) if (f.t === t) f.hh = f.L * t.hr;
+        }
+        spritesDone++; onProgress();
+      };
       img.onload = () => done(img.naturalWidth > 0);
       img.onerror = () => done(false);
       img.src = `images/fish/${t.img}`;
@@ -754,7 +760,6 @@
   function drawBody(c, t, L, hh, wag, flash) {
     if (!hasSprite(t)) { renderFish(c, t, L, hh, wag, flash); return; }
     const img = t.sprite;
-    hh = L * t.hr;
     if (t.glow) {
       const r = Math.max(L, hh) * 0.62;
       const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
