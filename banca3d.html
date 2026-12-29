@@ -964,6 +964,7 @@
     const g = GUNS[b.gun];
     return g && g.sprite ? g.dist * gunScale(g, b.R) : b.R * 1.3;
   }
+  const botReach = (b, f) => Math.abs(wrapAng(Math.atan2(f.y - b.y, f.x - b.x) - b.base)) < Math.PI / 2 - 0.15;
   function botAimAt(b, x, y) {
     const rel = clamp(wrapAng(Math.atan2(y - b.y, x - b.x) - b.base), -Math.PI / 2 + 0.15, Math.PI / 2 - 0.15);
     b.target = b.base + rel;
@@ -973,8 +974,8 @@
       b.angle += wrapAng(b.target - b.angle) * Math.min(1, 0.16 * dt);
       b.recoil = Math.max(0, b.recoil - 0.12 * dt);
       if (!started) continue;
-      if (!b.aim || !fishes.includes(b.aim) || b.aim.x < 0 || b.aim.x > W || Math.random() < 0.004 * dt) {
-        const pool = fishes.filter((f) => f.x > W * 0.05 && f.x < W * 0.95);
+      if (!b.aim || !fishes.includes(b.aim) || b.aim.x < 0 || b.aim.x > W || !botReach(b, b.aim) || Math.random() < 0.004 * dt) {
+        const pool = fishes.filter((f) => f.x > W * 0.05 && f.x < W * 0.95 && botReach(b, f));
         b.aim = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
       }
       if (!b.aim) continue;
