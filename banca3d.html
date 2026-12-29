@@ -174,7 +174,7 @@
   </div>
 </div>
 
-<div id="ui">
+<div id="ui" inert>
   <a id="homeBtn" class="btn glass" href="index.html">← Trang Chủ</a>
 
   <div id="bgBar" class="glass" role="group" aria-label="Chọn nền"></div>
@@ -1204,6 +1204,7 @@
     started = true;
     unlockAudio(); sfx.click();
     lobby.classList.add('hide');
+    $('ui').removeAttribute('inert');
     pointerDown = false;
     requestAnimationFrame(updateCoinTarget);
     toast('Chúc bạn săn được Hỏa Long x100!');
