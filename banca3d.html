@@ -483,6 +483,7 @@
     muted = !muted;
     store.set(LS.mute, muted ? '1' : '0');
     updateSoundUI();
+    if (master) master.gain.setValueAtTime(muted ? 0 : 0.6, actx.currentTime);
     if (!muted) { unlockAudio(); sfx.click(); }
   });
   window.addEventListener('keydown', (e) => {
