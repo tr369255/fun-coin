@@ -897,7 +897,8 @@
     const a = gun.angle, len = barrelLen() + gun.R * 0.1;
     const sp = Math.max(9, 14 * S);
     const bx = gun.x + Math.cos(a) * len, by = gun.y + Math.sin(a) * len;
-    bullets.push({ x: bx, y: by, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, lvl: betIdx, bet: cost, r: (5 + betIdx * 2.3) * S, bounces: 0, trail: [] });
+    const bullet = { x: bx, y: by, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, lvl: betIdx, bet: cost, r: (5 + betIdx * 2.3) * S, bounces: 0, trail: [] };
+    if (!hitAlongBarrel(bullet, a, len)) bullets.push(bullet);
     gun.recoil = 1;
     for (let i = 0; i < 6 + betIdx * 2; i++) {
       const pa = a + rand(-0.5, 0.5), ps = rand(1.5, 4);
@@ -905,6 +906,18 @@
     }
     sfx.shoot(betIdx);
     return true;
+  }
+  // Cá sát nòng: quét đoạn tâm súng → miệng nòng để phát bắn không xuyên qua.
+  function hitAlongBarrel(b, a, len) {
+    const ex = b.x, ey = b.y;
+    for (let d = 0; d < len; d += b.r) {
+      b.x = gun.x + Math.cos(a) * d; b.y = gun.y + Math.sin(a) * d;
+      for (let j = fishes.length - 1; j >= 0; j--) {
+        if (hitTest(fishes[j], b)) { onHit(fishes[j], j, b); return true; }
+      }
+    }
+    b.x = ex; b.y = ey;
+    return false;
   }
   function tryFire() {
     if (performance.now() - lastShot < FIRE_INTERVAL * 0.5) return;
